@@ -1244,8 +1244,10 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   }, 600);
   function applyFritz(d) {
     if (d.err) FRITZ.err = d.err;
-    else if (FRITZ.ackDown && d.conn === 'Connected') { FRITZ.ackDown = false; saveAck(); }  // Störung vorbei: nächste blinkt wieder
-    else { FRITZ.err = null; FRITZ.live = true; FRITZ.log = d.log; FRITZ.conn = d.conn; FRITZ.uptime = d.uptime; FRITZ.hosts = d.hosts; }
+    else {
+      FRITZ.err = null; FRITZ.live = true; FRITZ.log = d.log; FRITZ.conn = d.conn; FRITZ.uptime = d.uptime; FRITZ.hosts = d.hosts;
+      if (FRITZ.ackDown && d.conn === 'Connected') { FRITZ.ackDown = false; saveAck(); }  // Störung vorbei: nächste blinkt wieder
+    }
     setLeds(); texRouter.repaint(); requestRender();
     if (pg.kind === 'router' || pg.kind === 'devices') { renderList(); showInfo(); }
   }
