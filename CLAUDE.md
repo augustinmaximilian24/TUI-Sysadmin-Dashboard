@@ -81,7 +81,7 @@ journalctl -f -o json
         └── nftables-Set mit Ablaufzeit (IP-Sperre)
 ```
 
-Der Collector läuft als privilegierter Daemon, die GUI ist ein reiner Client unter
+Der Collector läuft als Daemon unter dem Systembenutzer `logsentry` (nicht root), die GUI ist ein reiner Client unter
 dem Benutzerkonto. Diese Trennung ist verpflichtend.
 
 ## 5. Regeln für Claude

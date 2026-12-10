@@ -21,17 +21,31 @@ MemoryMax=256M
 # beide sind automatisch von ProtectSystem=strict ausgenommen.
 RuntimeDirectory=logsentry
 StateDirectory=logsentry
-StateDirectoryMode=0750
+# 0700: GUI-Nutzer sind in der Gruppe logsentry, sollen hier aber nicht lesen.
+StateDirectoryMode=0700
 
-# Härtung. Läuft bewusst als root: RestartUnit/StopUnit über D-Bus
-# verlangen ohne zusätzliche polkit-Regel für einen unprivilegierten
-# Systembenutzer die Autorisierung des System-Bus, die root automatisch
-# hat, und BlockIp braucht CAP_NET_ADMIN für nft. ProtectSystem/
-# ProtectHome/NoNewPrivileges schränken trotzdem ein, was der Prozess
-# anfassen bzw. an zusätzlichen Rechten hinzugewinnen kann.
+# Eigener Systembenutzer ohne Root-Rechte (legt packaging/install.sh an).
+# systemd-journal erlaubt das Lesen des gesamten Journals. Ein vorhandenes
+# /var/lib/logsentry übereignet systemd beim Start selbst.
+User=logsentry
+Group=logsentry
+SupplementaryGroups=systemd-journal
+
+# Härtung. Die Aktionen restart_unit, stop_unit, terminate_process und
+# block_ip brauchen zusätzliche Rechte, siehe README "Rechtevergabe".
+CapabilityBoundingSet=
+NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
-NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target
