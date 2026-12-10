@@ -4,7 +4,7 @@ Ressourcenschonendes Sysadmin-Dashboard für Linux: liest den
 systemd-Journal-Stream in Echtzeit, normalisiert Log-Zeilen zu Templates
 und meldet Auffälligkeiten mit rein statistischen Verfahren (Entropie,
 robuster Z-Score, Surprisal) — ohne Cloud-Dienst, ohne LLM-Aufrufe im
-Hot Path. Ein privilegierter Collector-Daemon sammelt und analysiert,
+Hot Path. Ein Collector-Daemon sammelt und analysiert,
 eine GUI unter dem eigenen Benutzerkonto zeigt Live-Daten an und kann
 (mit ausdrücklicher Bestätigung) reagieren: Unit neu starten/stoppen,
 Prozess beenden, IP befristet sperren, Anomalie stummschalten.
@@ -47,7 +47,7 @@ journalctl -f -o json → Ingestion → Normalizer → Analyse → SharedState
                                                         GUI-Client
 ```
 
-Der Daemon (`logsentry-daemon`) läuft privilegiert als systemd-Unit und
+Der Daemon (`logsentry-daemon`) läuft als systemd-Unit unter eigenem Benutzer und
 öffnet einen Unix-Socket unter `/run/logsentry/collector.sock`. Die GUI
 (`logsentry-gui`) läuft **niemals als root**, verbindet sich als reiner
 Client über diesen Socket und liest/schreibt keine privilegierten
@@ -83,12 +83,32 @@ logsentry-gui
 
 ## Rechtevergabe
 
-- **Der Daemon läuft privilegiert** (als root, siehe Begründung in
-  `packaging/systemd/logsentry.service`): Journal-Lesezugriff, D-Bus-
-  Aufrufe an `systemd1.Manager` (Unit-Neustart/-Stopp) und `nft`
-  (IP-Sperren, braucht `CAP_NET_ADMIN`) verlangen das. Die Unit ist
-  trotzdem gehärtet: `ProtectSystem=strict`, `ProtectHome=yes`,
-  `NoNewPrivileges=yes`, eigenes `RuntimeDirectory`/`StateDirectory`.
+- **Der Daemon läuft als Systembenutzer `logsentry`**, nicht als root.
+  Das Journal liest er über die Gruppe `systemd-journal`. Die Unit hat
+  keine Capabilities und ist zusätzlich gehärtet
+  (`packaging/systemd/logsentry.service`).
+- **Aktionen brauchen Zusatzrechte**, falls sie in `[actions]` erlaubt
+  werden (Standard: alle aus). `mute_anomaly` geht ohne.
+  - `terminate_process` / `block_ip`: per `sudo systemctl edit logsentry`
+    nur das jeweils Nötige vergeben:
+    ```ini
+    [Service]
+    CapabilityBoundingSet=CAP_KILL CAP_NET_ADMIN
+    AmbientCapabilities=CAP_KILL CAP_NET_ADMIN
+    ```
+  - `restart_unit` / `stop_unit`: polkit-Regel, z. B.
+    `/etc/polkit-1/rules.d/50-logsentry.rules`, mit denselben Units wie in
+    `allowed_units`:
+    ```js
+    polkit.addRule(function (action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" &&
+            subject.user == "logsentry" &&
+            ["cron.service"].indexOf(action.lookup("unit")) >= 0 &&
+            ["restart", "stop"].indexOf(action.lookup("verb")) >= 0) {
+            return polkit.Result.YES;
+        }
+    });
+    ```
 - **Die GUI läuft nie als root** (Regel 7 des Projekts) und verbindet
   sich nur über den Socket. Zugriff auf den Socket bekommt, wer
   Mitglied der Gruppe `logsentry` ist (`sudo usermod -aG logsentry
@@ -97,8 +117,8 @@ logsentry-gui
   Konfiguration setzt den Socket-Pfad z. B. unter `$XDG_RUNTIME_DIR`
   ohne `chown`-Versuch.
 - Für den Ingestion-Zugriff auf das Journal ohne root muss der
-  Daemon-Benutzer in der Gruppe `systemd-journal` oder `adm` sein — bei
-  Betrieb als root (Standard-Unit) ist das nicht nötig.
+  Daemon-Benutzer in der Gruppe `systemd-journal` oder `adm` sein — die
+  mitgelieferte Unit setzt das bereits.
 
 ## Konfiguration
 

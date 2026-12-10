@@ -27,6 +27,9 @@ fi
 
 echo "Lege Systemgruppe 'logsentry' an (falls nicht vorhanden) ..."
 groupadd --system logsentry 2>/dev/null || true
+echo "Lege Systembenutzer 'logsentry' an (falls nicht vorhanden) ..."
+id -u logsentry >/dev/null 2>&1 || useradd --system --gid logsentry --no-create-home \
+    --home-dir /nonexistent --shell /usr/sbin/nologin logsentry
 
 echo "Kopiere Binaries nach $BIN_DIR ..."
 install -Dm755 "$DAEMON_BIN" "$BIN_DIR/logsentry-daemon"

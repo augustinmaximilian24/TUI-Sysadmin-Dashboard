@@ -1,6 +1,6 @@
 # logsentry installieren (von USB-Stick) — manuelle Installation
 
-logsentry ist ein lokales Sysadmin-Dashboard: ein privilegierter Daemon liest
+logsentry ist ein lokales Sysadmin-Dashboard: ein Daemon liest
 das systemd-Journal und erkennt Anomalien statistisch, eine grafische
 Oberfläche (läuft nie als root) zeigt sie an.
 
