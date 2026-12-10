@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Öffnet den Werkbank-Prototyp als eigenes Programmfenster (GTK 3 + WebKitGTK 4.1) statt im Browser."""
+import base64
 import hashlib
 import json
 import re
@@ -56,10 +57,37 @@ def load_graph(path):
     return {"groups": groups, "nodes": nodes, "links": links}
 
 
+# Tastenbilder des aktiven OpenDeck-Profils für das Tastenfeld auf dem Tisch, ebenfalls nur zur Laufzeit.
+OPENDECK = Path("~/.var/app/me.amankhanna.opendeck/config/opendeck").expanduser()
+MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml"}
+
+
+def load_deck():
+    """Bild und Text der sechs Displaytasten, oder None (dann zeigt die Seite Beispieltasten)."""
+    try:
+        device = next((OPENDECK / "profiles").glob("*.json"))
+        profile = json.loads(device.read_text(encoding="utf-8"))["selected_profile"]
+        keys = json.loads((device.with_suffix("") / f"{profile}.json").read_text(encoding="utf-8"))["keys"]
+        out = []
+        for i, key in enumerate(keys[:6]):
+            state = key["states"][key.get("current_state", 0)] if key else {}
+            name = state.get("image_override") or state.get("image") or ""
+            # Eigene Bilder stehen nur mit Dateinamen im Profil, Plugin-Symbole mit Pfad ab dem Config-Ordner
+            img = OPENDECK / name if "/" in name else OPENDECK / "images" / device.stem / profile / f"Keypad.{i}.0" / name
+            data = base64.b64encode(img.read_bytes()).decode() if img.suffix in MIME and img.is_file() else None
+            out.append({"img": data and f"data:{MIME[img.suffix]};base64,{data}",
+                        "text": (state.get("text_override") or state.get("text") or "") if state.get("show") else ""})
+        return out
+    except (OSError, ValueError, KeyError, IndexError, TypeError, StopIteration) as e:
+        print(f"OpenDeck-Profil nicht geladen: {e!r}", file=sys.stderr)
+        return None
+
+
 graphs = {k: v for k, v in ((k, load_graph(p)) for k, p in GRAPHS.items()) if v}
 content = WebKit2.UserContentManager()
 content.add_script(WebKit2.UserScript.new(
-    "window.WERKBANK_GRAPHS = " + json.dumps(graphs, ensure_ascii=False) + ";",
+    "window.WERKBANK_GRAPHS = " + json.dumps(graphs, ensure_ascii=False) + ";"
+    "window.WERKBANK_DECK = " + json.dumps(load_deck(), ensure_ascii=False) + ";",
     WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
 
 # Live-Werte vom Daemon (nur lesend: Hello mit Abo, danach werden nur Zeilen gelesen; keine Aktionen).

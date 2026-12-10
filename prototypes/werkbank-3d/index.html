@@ -1265,58 +1265,299 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   marshallFront.position.set(MAIN_X, TOP + 4, 4.52); desk.add(marshallFront);
   desk.add(at(box(14, 0.2, 0.2, M('#B8955A', 0.3, 0.8)), MAIN_X, TOP + 8.05, 2.5));
 
-  // Tastatur (Razer): schwarz mit schwarzen Tastenkappen, golden hinterleuchtet (Beschriftung und Licht zwischen den Tasten)
+  // Tastatur: Razer Ornata V3 (44,3 × 14,4 cm), deutsches Layout, schwarz, golden hinterleuchtet
   var kb = new THREE.Group(); kb.position.set(MAIN_X, TOP, 18); desk.add(kb);
-  kb.add(at(rbox(45, 2.4, 15, 0.7, M('#0D0E10', 0.5, 0.2)), 0, 1.2, 0));
+  var kbBody = M('#060607', 0.5, 0.2), kbRest = M('#050506', 0.9);
+  kb.add(at(rbox(44.3, 2, 14.4, 0.4, kbBody), 0, 1.3, 0));
   var goldGlowMat = M('#6B4206', 0.5, 0, { emissive: new THREE.Color('#FFA41C'), emissiveIntensity: 0.9, toneMapped: false });
   var kbGlowMat = M('#3A2404', 0.6, 0, { emissive: new THREE.Color('#FFA41C'), emissiveIntensity: 0.5, toneMapped: false });
-  kb.add(at(box(43.2, 0.15, 13.6, kbGlowMat), 0, 2.47, -0.1));
-  var keyMat = M('#0A0B0D', 0.45, 0.1);
-  var keys = new THREE.InstancedMesh(new THREE.BoxGeometry(1.75, 0.9, 1.75), keyMat, 6 * 18);
-  var legends = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.04, 0.34), goldGlowMat, 6 * 18);
-  var dm = new THREE.Object3D(), ki = 0;
-  for (var row = 0; row < 6; row++) for (var col = 0; col < 18; col++) {
-    dm.position.set(-19.8 + col * 2.33, 2.8, -5.6 + row * 2.2); dm.updateMatrix(); keys.setMatrixAt(ki, dm.matrix);
-    dm.position.y = 3.27; dm.position.z -= 0.3; dm.updateMatrix(); legends.setMatrixAt(ki++, dm.matrix);
+  // Raster: 1 U = 1,9 cm, Ursprung links oben; Reihe 0 = F-Tasten mit etwas Abstand zum Hauptfeld
+  var KU = 1.9, KH = 3.15;
+  function keyX(u) { return u * KU - 21.4; }
+  function keyZ(r) { return r ? r * KU - 4.85 : -5.35; }
+  // [Reihe, Start in U, Tasten]; Taste = Beschriftung oder [Beschriftung, Breite, Höhe]
+  var keyRows = [
+    [0, 0, ['Esc']], [0, 2, ['F1', 'F2', 'F3', 'F4']], [0, 6.5, ['F5', 'F6', 'F7', 'F8']], [0, 11, ['F9', 'F10', 'F11', 'F12']], [0, 15.25, ['Druck', 'Rollen', 'Pause']],
+    [1, 0, ['^', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'ß', '´', ['←', 2]]], [1, 15.25, ['Einfg', 'Pos1', 'Bild↑']], [1, 18.5, ['Num', '/', '*', '-']],
+    [2, 0, [['Tab', 1.5], 'Q', 'W', 'E', 'R', 'T', 'Z', 'U', 'I', 'O', 'P', 'Ü', '+', ['', 1.5]]], [2, 15.25, ['Entf', 'Ende', 'Bild↓']], [2, 18.5, ['7', '8', '9', ['+', 1, 2]]],
+    [3, 0, [['Caps', 1.75], 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ö', 'Ä', '#']], [2, 13.75, [['Enter', 1.25, 2]]], [3, 18.5, ['4', '5', '6']],
+    [4, 0, [['Shift', 1.25], '<', 'Y', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '-', ['Shift', 2.75]]], [4, 16.25, ['↑']], [4, 18.5, ['1', '2', '3', ['Enter', 1, 2]]],
+    [5, 0, [['Strg', 1.25], ['Win', 1.25], ['Alt', 1.25], ['', 6.25], ['Alt Gr', 1.25], ['Fn', 1.25], ['Menü', 1.25], ['Strg', 1.25]]], [5, 15.25, ['←', '↓', '→']], [5, 18.5, [['0', 2], ',']]
+  ];
+  var keyPos = [], keyLabels = [];
+  keyRows.forEach(function (r) {
+    var u = r[1];
+    r[2].forEach(function (k) {
+      var s = [].concat(k), w = s[1] || 1, h = s[2] || 1, cx = keyX(u + w / 2), cz = keyZ(r[0]) + (h - 1) * KU / 2;
+      // Kappe: nach oben rundum 0,17 cm schmaler
+      var g = new THREE.BoxGeometry(w * KU - 0.2, 0.85, h * KU - 0.2).toNonIndexed(), p = g.attributes.position;
+      for (var i = 0; i < p.count; i++) {
+        var top = p.getY(i) > 0 ? 0.17 : 0;
+        keyPos.push(cx + p.getX(i) - Math.sign(p.getX(i)) * top, KH - 0.425 + p.getY(i), cz + p.getZ(i) - Math.sign(p.getZ(i)) * top);
+      }
+      keyLabels.push([s[0], cx, cz]); u += w;
+    });
+  });
+  var keyGeo = new THREE.BufferGeometry(); keyGeo.setAttribute('position', new THREE.Float32BufferAttribute(keyPos, 3)); keyGeo.computeVertexNormals();
+  var keys = new THREE.Mesh(keyGeo, M('#030304', 0.45, 0.1)); keys.castShadow = true; keys.receiveShadow = true; kb.add(keys);
+  // Leuchtflächen nur unter den Tastenfeldern: [Start in U, Breite in U, erste Reihe, letzte Reihe]
+  [[0, 1, 0, 0], [2, 4, 0, 0], [6.5, 4, 0, 0], [11, 4, 0, 0], [15.25, 3, 0, 0], [0, 15, 1, 5], [15.25, 3, 1, 2], [16.25, 1, 4, 4], [15.25, 3, 5, 5], [18.5, 4, 1, 5]].forEach(function (a) {
+    var z0 = keyZ(a[2]), z1 = keyZ(a[3]);
+    kb.add(at(box(a[1] * KU + 0.12, 0.04, z1 - z0 + KU + 0.12, kbGlowMat), keyX(a[0] + a[1] / 2), 2.32, (z0 + z1) / 2));
+  });
+  function glowDecal(tex, w, h) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+    m.rotation.x = -Math.PI / 2; return m;
   }
-  keys.castShadow = true; kb.add(keys); kb.add(legends);
-  kb.add(at(rbox(44, 1.4, 7, 0.6, M('#0D0E10', 0.85)), 0, 0.7, 11.5));
-  kb.add(at(box(45.6, 0.3, 15.6, goldGlowMat), 0, 0.2, 0));
+  // Alle Beschriftungen auf einer Folie in Höhe der Kappen
+  var keyTex = canvasTex(3072, 1024, function (x, w, h) {
+    x.clearRect(0, 0, w, h); x.textBaseline = 'middle';
+    var sx = w / 43.2, sz = h / 14.4;
+    keyLabels.forEach(function (k) { txt(x, k[0], w / 2 + k[1] * sx, h / 2 + k[2] * sz, k[0].length > 4 ? 32 : k[0].length > 3 ? 38 : k[0].length > 1 ? 50 : 76, '#FFB640', 600, 'center'); });
+    x.textBaseline = 'alphabetic';
+  });
+  kb.add(at(glowDecal(keyTex, 43.2, 14.4), 0, KH + 0.015, 0));
+  // Vier runde Medientasten oben rechts, Status-LEDs über den Pfeiltasten
+  var mediaTex = canvasTex(512, 128, function (x, w, h) {
+    x.clearRect(0, 0, w, h); x.strokeStyle = x.fillStyle = '#FFB640'; x.lineWidth = 7;
+    x.beginPath(); x.arc(64, 64, 20, 0, Math.PI * 2); x.stroke();
+    [192, 320, 448].forEach(function (cx, i) {
+      x.beginPath(); x.moveTo(cx - 28, 54); x.lineTo(cx - 16, 54); x.lineTo(cx, 40); x.lineTo(cx, 88); x.lineTo(cx - 16, 74); x.lineTo(cx - 28, 74); x.fill();
+      x.beginPath();
+      if (i) { x.moveTo(cx + 10, 64); x.lineTo(cx + 32, 64); } else { x.moveTo(cx + 10, 52); x.lineTo(cx + 32, 76); x.moveTo(cx + 32, 52); x.lineTo(cx + 10, 76); }
+      if (i === 2) { x.moveTo(cx + 21, 53); x.lineTo(cx + 21, 75); }
+      x.stroke();
+    });
+  });
+  [0, 1, 2, 3].forEach(function (i) { kb.add(at(cyl(0.68, 0.35, kbBody, 32), keyX(19 + i), 2.45, keyZ(0))); });
+  kb.add(at(glowDecal(mediaTex, 4 * KU, KU), keyX(20.5), 2.64, keyZ(0)));
+  [0, 1, 2, 3, 4].forEach(function (i) { kb.add(at(cyl(0.09, 0.04, i ? kbRest : goldGlowMat, 12), keyX(15.75 + i * 0.5), 2.31, keyZ(3))); });
+  // Dreiköpfiges Schlangenlogo, vereinfacht (Annäherung, nicht das Original-Logo)
+  function snakeLogo(color) {
+    return canvasTex(256, 256, function (x, w, h) {
+      x.clearRect(0, 0, w, h); x.strokeStyle = color; x.lineCap = x.lineJoin = 'round'; x.lineWidth = 8;
+      for (var i = 0; i < 3; i++) {
+        x.save(); x.translate(w / 2, h / 2 + 8); x.rotate(i * Math.PI * 2 / 3);
+        x.beginPath(); x.moveTo(-12, 22); x.bezierCurveTo(-52, -2, -42, -42, -8, -42); x.bezierCurveTo(22, -42, 24, -72, -2, -78); x.lineTo(-14, -104); x.stroke();
+        x.beginPath(); x.moveTo(12, 8); x.bezierCurveTo(-24, -4, -28, -24, -4, -24); x.bezierCurveTo(44, -24, 46, -82, 14, -92); x.lineTo(-14, -104); x.stroke();
+        x.restore();
+      }
+    });
+  }
+  // Handballenauflage mit dunklem Logo, Schriftzug auf der Vorderkante der Tastatur
+  kb.add(at(rbox(44.3, 1.9, 8.2, 0.5, kbRest), 0, 1.15, 11.45));
+  kb.add(at(glowDecal(snakeLogo('#2A2C30'), 3.4, 3.4), 0, 2.115, 11.3));
+  kb.add(at(glowDecal(canvasTex(512, 64, function (x, w, h) { x.clearRect(0, 0, w, h); txt(x, 'R A Z E R', w / 2, 48, 46, '#8A8E95', 600, 'center'); }), 4, 0.5), 0, 2.315, 6.2));
+  tube([[-1, 1.3, -7], [-2, 0.7, -9], [-12, 0.5, -11], [-22, 0.5, -16], [-26, 0.25, -35], [-26, 0.2, -54.5], [-26, -6, -56.5]], 0.22, kb);
   var kbLight = new THREE.PointLight('#FFA94D', 0, 45, 1.8); kbLight.position.set(0, 6, 2); kb.add(kbLight);
-  // Maus: schwarz, goldene Seitenstreifen, leuchtendes Logo und Mausrad
-  var mouse = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), M('#0D0E10', 0.4, 0.2));
-  mouse.scale.set(3.1, 1.9, 6); mouse.position.set(6, TOP + 0.9, 20); mouse.castShadow = true; desk.add(mouse);
-  var wheel = cyl(0.45, 0.5, goldGlowMat, 20); wheel.rotation.z = Math.PI / 2; wheel.position.set(6, TOP + 2.75, 17.6); desk.add(wheel);
-  var logo = cyl(0.75, 0.1, goldGlowMat, 24); logo.position.set(6, TOP + 2.66, 22.4); logo.rotation.x = -0.35; desk.add(logo);
-  desk.add(at(box(0.25, 0.5, 9, goldGlowMat), 6 - 3.0, TOP + 0.6, 20));
-  desk.add(at(box(0.25, 0.5, 9, goldGlowMat), 6 + 3.0, TOP + 0.6, 20));
-  // Tastenfeld (OpenDeck)
-  var deck = new THREE.Group(); deck.position.set(-66, TOP, 12); deck.rotation.x = -0.2; desk.add(deck);
-  deck.add(at(rbox(15, 2.6, 8, 0.6, M('#141518', 0.5, 0.2)), 0, 1.6, 0));
-  ['#2255D4', '#16784A', '#B42318', '#8A5300', '#5B616B', '#2255D4'].forEach(function (c, i) {
-    deck.add(at(box(1.9, 0.35, 1.9, M('#ffffff', 0.4, 0, { emissive: new THREE.Color(c), emissiveIntensity: 0.6 })), -4.6 + (i % 3) * 2.6, 3.0, -1.4 + Math.floor(i / 3) * 2.8));
-  });
-  [4, 6.2].forEach(function (x) { deck.add(at(cyl(0.9, 1.2, steel, 20), x, 3.4, 0)); });
-  // Mikrofon auf Standfuß
-  var mic = new THREE.Group(); mic.position.set(-78, TOP, -6); desk.add(mic);
-  mic.add(at(rbox(13, 1.4, 11, 0.6, dark), 0, 0.7, 0));
-  mic.add(at(cyl(0.8, 9, steel), 0, 5, 0));
-  var capsule = new THREE.Mesh(new THREE.CapsuleGeometry(4.6, 13, 8, 24), M('#121315', 0.55, 0.3)); capsule.position.set(0, 18.5, 0); capsule.castShadow = true; mic.add(capsule);
-  // Kopfhörerständer links
-  var hstand = new THREE.Group(); hstand.position.set(-90, TOP, 14); desk.add(hstand);
-  hstand.add(at(rbox(10, 1.2, 10, 0.5, dark), 0, 0.6, 0)); hstand.add(at(cyl(0.9, 26, dark), 0, 13.5, 0)); hstand.add(at(rbox(10, 1.2, 3, 0.5, dark), 0, 27, 0));
-  // Kopfhörer: schwarzer Bügel, graue Polster
-  var phones = new THREE.Group(); phones.position.set(0, 19.6, 0); hstand.add(phones);
-  var hpBlack = M('#111214', 0.5, 0.25), hpGrey = M('#7D8188', 0.95, 0);
-  var band = new THREE.Mesh(new THREE.TorusGeometry(8.6, 0.75, 12, 48, Math.PI), hpBlack); band.castShadow = true; phones.add(band);
-  var pad = new THREE.Mesh(new THREE.TorusGeometry(7.9, 0.55, 10, 40, Math.PI * 0.6), hpGrey); pad.rotation.z = Math.PI * 0.2; phones.add(pad);
+
+  // Maus: Razer DeathAdder V2 Pro (12,7 × 7 × 4,3 cm), beleuchtet ist nur das Logo. Vorne = -z
+  var mouse = new THREE.Group(); mouse.position.set(6, TOP + 0.35, 20); desk.add(mouse);
+  // Längsprofil: halbe Breite, Höhe, z
+  var mouseRail = new THREE.CatmullRomCurve3([[3.4, 2.3, -6.35], [3.5, 2.8, -5.2], [3.35, 3.4, -3.9], [3.15, 3.9, -2.6], [3.05, 4.15, -1.2], [3.1, 4.25, 0.2],
+    [3.25, 4.1, 1.6], [3.35, 3.6, 3], [3.2, 2.8, 4.3], [2.6, 2, 5.3], [1.7, 1.2, 6], [0, 0.5, 6.35]].map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }));
+  // Teilfläche der Maushülle: t vorne → hinten, a links (0) → rechts (π), off = Abstand nach außen; a0/a1 sind Funktionen von t
+  function mousePatch(t0, t1, a0, a1, off, mat, nt, na) {
+    var g = new THREE.PlaneGeometry(1, 1, na || 16, nt || 12), p = g.attributes.position, uv = g.attributes.uv;
+    for (var i = 0; i < p.count; i++) {
+      var t = t0 + (t1 - t0) * (1 - uv.getY(i)), r = mouseRail.getPoint(t), a = a0(t) + (a1(t) - a0(t)) * uv.getX(i), c = Math.cos(a), s = Math.max(0, Math.sin(a));
+      p.setXYZ(i, -Math.sign(c) * r.x * Math.pow(Math.abs(c), 0.75) - c * off, r.y * Math.pow(s, 0.8) * (1 + 0.1 * c) + s * off, r.z);
+    }
+    g.computeVertexNormals();
+    var m = new THREE.Mesh(g, mat); m.castShadow = true; mouse.add(m); return m;
+  }
+  function num(v) { return function () { return v; }; }
+  function gripL(t) { return 0.25 + 0.85 * Math.sin(Math.PI * t); }
+  function gripR(t) { return Math.PI - 0.2 - 0.65 * Math.sin(Math.PI * t); }
+  var dotTex = canvasTex(32, 32, function (x) { x.fillStyle = '#404040'; x.fillRect(0, 0, 32, 32); x.fillStyle = '#FFFFFF'; [[8, 8], [24, 24]].forEach(function (p) { x.beginPath(); x.arc(p[0], p[1], 6, 0, Math.PI * 2); x.fill(); }); });
+  dotTex.wrapS = dotTex.wrapT = THREE.RepeatWrapping; dotTex.repeat.set(9, 36);
+  var mShell = M('#060607', 0.5, 0.2, { side: THREE.DoubleSide }), mGloss = M('#050506', 0.15, 0.4, { side: THREE.DoubleSide });
+  var mGrip = M('#050506', 0.85, 0, { side: THREE.DoubleSide, bumpMap: dotTex, bumpScale: 0.03 });
+  mousePatch(0, 1, gripL, gripR, 0, mShell, 64, 40);
+  mousePatch(0, 1, num(0), function (t) { return gripL(t) + 0.05; }, -0.07, mGrip, 64, 12);
+  mousePatch(0, 1, function (t) { return gripR(t) - 0.05; }, num(Math.PI), -0.07, mGrip, 64, 12);
+  // Stirnseite: Querschnitt bei t = 0 als Fläche
+  var nose = new THREE.Shape(); nose.moveTo(-3.33, 0);
+  for (var ni = 0; ni <= 24; ni++) { var na = ni / 24 * Math.PI, nc = Math.cos(na); nose.lineTo(-Math.sign(nc) * 3.33 * Math.pow(Math.abs(nc), 0.75), 2.24 * Math.pow(Math.max(0, Math.sin(na)), 0.8) * (1 + 0.1 * nc)); }
+  mouse.add(at(new THREE.Mesh(new THREE.ShapeGeometry(nose), mGrip), 0, 0, -6.3));
+  // Mittelkanal mit Mausrad und zwei DPI-Tasten, links zwei Daumentasten
+  mousePatch(0, 0.4, num(Math.PI / 2 - 0.14), num(Math.PI / 2 + 0.14), 0.02, mGloss, 16, 4);
+  mousePatch(0.27, 0.32, num(Math.PI / 2 - 0.09), num(Math.PI / 2 + 0.09), 0.1, mShell, 4, 4);
+  mousePatch(0.33, 0.38, num(Math.PI / 2 - 0.09), num(Math.PI / 2 + 0.09), 0.1, mShell, 4, 4);
+  [[0.21, 0.375], [0.385, 0.55]].forEach(function (b) { mousePatch(b[0], b[1], function (t) { return gripL(t) - 0.48; }, function (t) { return gripL(t) - 0.16; }, 0.1, mGloss, 10, 6); });
+  var wheel = cyl(1, 0.62, M('#0A0B0C', 0.7, 0.1, { flatShading: true }), 26); wheel.rotation.z = Math.PI / 2; wheel.position.set(0, 2.75, -4.1); mouse.add(wheel);
+  mousePatch(0.6, 0.79, num(Math.PI / 2 - 0.36), num(Math.PI / 2 + 0.36), 0.03,
+    new THREE.MeshBasicMaterial({ map: snakeLogo('#FFA41C'), transparent: true, depthWrite: false, toneMapped: false })).castShadow = false;
+  // Mikrofon: Blue Yeti in Schwarz, 29,5 cm hoch (Schriftzug als Annäherung, nicht das Original-Logo). +z = Vorderseite
+  var mic = new THREE.Group(); mic.position.set(-78, TOP, -6); mic.rotation.y = 0.35; desk.add(mic);
+  var micBlack = M('#141517', 0.42, 0.35), micSide = M('#141517', 0.42, 0.35, { side: THREE.DoubleSide }), micKnob = M('#1B1C1F', 0.5, 0.3, { flatShading: true });
+  function lathe(pts, mat, parent) {
+    var m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 64), mat);
+    m.castShadow = true; m.receiveShadow = true; (parent || mic).add(m); return m;
+  }
+  function extrude(shape, depth, parent) {
+    var m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 2, curveSegments: 32 }), micBlack);
+    m.castShadow = true; m.receiveShadow = true; (parent || mic).add(m); return m;
+  }
+  // Runder Fuß mit Gummirand und abgeschrägter Kante
+  lathe([[0, 0], [6, 0], [6, 0.3]], M('#060607', 0.95));
+  lathe([[6.2, 0.3], [6.25, 0.4], [6.25, 0.85], [6.1, 1], [5.1, 1.65], [4.95, 1.7], [4.85, 1.6], [0, 1.6]], micSide);
+  // Bogenförmiger Ständer, nach hinten geneigt
+  var arch = new THREE.Shape();
+  arch.moveTo(-3.6, -0.4); arch.lineTo(-3.4, 4.6); arch.bezierCurveTo(-3.3, 7, -1.5, 7, -1.5, 9); arch.lineTo(-1.5, 11.4);
+  arch.lineTo(1.5, 11.4); arch.lineTo(1.5, 9); arch.bezierCurveTo(1.5, 7, 3.3, 7, 3.4, 4.6); arch.lineTo(3.6, -0.4);
+  arch.lineTo(2.3, -0.4); arch.lineTo(2.1, 3.6); arch.bezierCurveTo(2, 6.4, -2, 6.4, -2.1, 3.6); arch.lineTo(-2.3, -0.4); arch.closePath();
+  var leg = extrude(arch, 0.6); leg.position.set(0, 1.6, 2.2); leg.rotation.x = -0.69;
+  // Bügel: Halbring hinter dem Korpus, seitlich hochgezogene Arme mit Rändelschrauben
+  var ring = new THREE.Shape(); ring.absarc(0, 0, 5.2, 0, Math.PI, false); ring.absarc(0, 0, 4.8, Math.PI, 0, true); ring.closePath();
+  var yokeRing = extrude(ring, 2.8); yokeRing.rotation.x = -Math.PI / 2; yokeRing.position.y = 9.6;
+  var arm = new THREE.Shape(); arm.moveTo(1.4, 0.4); arm.lineTo(1.4, 6.7); arm.absarc(0, 6.7, 1.4, 0, Math.PI, false); arm.lineTo(-1.4, 0.4); arm.quadraticCurveTo(0, -0.4, 1.4, 0.4);
   [-1, 1].forEach(function (sd) {
-    var yoke = rbox(0.8, 4, 1.6, 0.3, hpBlack); yoke.position.set(sd * 8.6, -1.5, 0); phones.add(yoke);
-    var cup = cyl(4.4, 2.6, hpBlack, 36); cup.rotation.z = Math.PI / 2; cup.position.set(sd * 8.2, -6.2, 0); phones.add(cup);
-    var cushion = new THREE.Mesh(new THREE.TorusGeometry(3.4, 1.15, 14, 36), hpGrey);
-    cushion.rotation.y = Math.PI / 2; cushion.position.set(sd * 6.4, -6.2, 0); cushion.castShadow = true; phones.add(cushion);
-    var inner = cyl(2.6, 0.4, M('#5E6168', 0.95), 28); inner.rotation.z = Math.PI / 2; inner.position.set(sd * 6.7, -6.2, 0); phones.add(inner);
+    var a = extrude(arm, 0.4); a.rotation.y = Math.PI / 2; a.position.set(sd * 5 - 0.2, 9.6, 0);
+    var axle = cyl(0.6, 1.6, micBlack); axle.rotation.z = Math.PI / 2; axle.position.set(sd * 4.6, 16.3, 0); mic.add(axle);
+    var screw = cyl(1.25, 1.4, micKnob, 28); screw.rotation.z = Math.PI / 2; screw.position.set(sd * 6.1, 16.3, 0); mic.add(screw);
+    var cap = cyl(0.95, 0.1, micBlack, 32); cap.rotation.z = Math.PI / 2; cap.position.set(sd * 6.84, 16.3, 0); mic.add(cap);
   });
+  // Korpus und Ring unter dem Gitter
+  lathe([[0, 10.9], [3.1, 10.9], [3.6, 11.1], [3.95, 11.6], [4.1, 12.4], [4.1, 23.1]], micBlack);
+  lathe([[4.1, 23.1], [4.4, 23.2], [4.45, 23.4], [4.2, 24.2], [4, 24.3]], M('#1E1F22', 0.22, 0.7));
+  // Gitterkopf: gewebtes Drahtgeflecht, Punkte in gleichem Abstand, damit die Maschen gleich hoch bleiben
+  var meshTex = canvasTex(64, 64, function (x) {
+    x.fillStyle = '#020203'; x.fillRect(0, 0, 64, 64);
+    [[0, 0], [32, 32]].forEach(function (o) {
+      x.fillStyle = '#55585E'; x.fillRect(o[0], o[1] + 10, 32, 12);
+      x.fillStyle = '#34363B'; x.fillRect(o[0] + 10, 32 - o[1], 12, 32);
+      x.fillStyle = '#85898F'; x.fillRect(o[0] + 4, o[1] + 12, 24, 4);
+    });
+  });
+  meshTex.wrapS = meshTex.wrapT = THREE.RepeatWrapping; meshTex.repeat.set(44, 14);
+  var dome = [[3.95, 24.2], [3.95, 24.9]];
+  for (var di = 0; di <= 10; di++) { var da = di / 10 * Math.PI / 2; dome.push([3.95 * Math.cos(da), 25.55 + 3.95 * Math.sin(da)]); }
+  lathe(dome, M('#ffffff', 0.5, 0.4, { map: meshTex }));
+  // Beschriftung als gebogene Folie auf der Vorderseite
+  var micTex = canvasTex(512, 1024, function (x, w, h) {
+    x.clearRect(0, 0, w, h);
+    x.lineWidth = 12; x.strokeStyle = '#A9ADB4'; x.fillStyle = '#08090A';
+    x.beginPath(); x.ellipse(w / 2, 170, 165, 118, 0, 0, Math.PI * 2); x.fill(); x.stroke();
+    x.font = '700 130px "Liberation Serif", "DejaVu Serif", serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#D5D8DD'; x.fillText('Blue', w / 2, 176); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+    txt(x, 'MUTE', w / 2, 400, 50, '#D5D8DD', 600, 'center');
+    txt(x, 'VOLUME', w / 2, 985, 50, '#D5D8DD', 600, 'center');
+  });
+  // 5 × 10 cm (Bogen × Höhe), y 13 … 23
+  mic.add(at(new THREE.Mesh(new THREE.CylinderGeometry(4.12, 4.12, 10, 24, 1, true, -2.5 / 4.12, 5 / 4.12),
+    M('#ffffff', 0.4, 0.3, { map: micTex, transparent: true, depthWrite: false })), 0, 18, 0));
+  // Vorne Mute-Taste mit rotem Licht und Lautstärke, hinten Richtcharakteristik und Gain
+  function micDial(r, len, mat, y, z) { var k = cyl(r, len, mat, 28); k.rotation.x = Math.PI / 2; k.position.set(0, y, z); mic.add(k); }
+  micDial(0.55, 0.5, micKnob, 18.2, 4.2);
+  micDial(0.3, 0.1, M('#3A0404', 0.5, 0, { emissive: new THREE.Color('#E01010'), emissiveIntensity: 0.8, toneMapped: false }), 18.2, 4.47);
+  micDial(1, 0.9, micKnob, 15.3, 4.4); micDial(0.72, 0.1, M('#3A3C41', 0.35, 0.5), 15.3, 4.88);
+  micDial(0.85, 0.9, micKnob, 19.5, -4.4); micDial(0.85, 0.9, micKnob, 16.2, -4.4);
+  // USB-Kabel von der Unterseite nach hinten über den Tisch
+  tube([[-1.8, 11, 0.5], [-2, 8, 0.5], [-4.5, 3.5, -1.5], [-8, 0.3, -6], [-5, 0.25, -16], [2, 0.25, -30], [4, 0.2, -37.5], [4.2, -6, -38.5]], 0.22, mic);
+  // Kopfhörerständer links, leicht gedreht, damit die rechte Schale zur Kamera zeigt
+  var hstand = new THREE.Group(); hstand.position.set(-90, TOP, 14); hstand.rotation.y = -0.5; desk.add(hstand);
+  hstand.add(at(rbox(10, 1.2, 10, 0.5, dark), 0, 0.6, 0)); hstand.add(at(cyl(0.9, 26, dark), 0, 13.5, 0));
+  // Kopfhörer: beyerdynamic DT 770 PRO. Bügelmitte im Ursprung, Schalenmitte 6,2 cm darunter
+  var phones = new THREE.Group(); phones.position.set(0, 19.6, 0); hstand.add(phones);
+  // Bogenstück um den Ursprung, entlang z zentriert; inner(a) liefert den Innenradius
+  function bow(r1, inner, a0, a1, depth) {
+    var s = new THREE.Shape(), N = 96, i, a;
+    for (i = 0; i <= N; i++) { a = a0 + (a1 - a0) * i / N; s[i ? 'lineTo' : 'moveTo'](r1 * Math.cos(a), r1 * Math.sin(a)); }
+    for (i = N; i >= 0; i--) { a = a0 + (a1 - a0) * i / N; s.lineTo(inner(a) * Math.cos(a), inner(a) * Math.sin(a)); }
+    s.closePath(); extrude(s, depth, phones).position.z = -depth / 2;
+  }
+  bow(7.45, function () { return 6.7; }, Math.PI * 0.28, Math.PI * 0.72, 3.6);                                    // Auflage des Ständers
+  bow(8.9, function () { return 8.4; }, 0, Math.PI, 3.2);                                                        // Kopfbügel
+  bow(8.3, function (a) { return 7.6 + 0.16 * Math.abs(Math.sin(a * 22)); }, Math.PI * 0.07, Math.PI * 0.93, 2.8);  // Polster mit Falten
+  var hpChrome = M('#8A8E95', 0.25, 0.9);
+  [0.13, 0.37, 0.63, 0.87].forEach(function (f) {
+    var a = f * Math.PI, rv = cyl(0.38, 0.14, hpChrome, 20); rv.position.set(9.03 * Math.cos(a), 9.03 * Math.sin(a), 0); rv.rotation.z = a - Math.PI / 2; phones.add(rv);
+  });
+  // Ledernarbung der Schalen und Flor der Velourspolster
+  function noiseTex(n, draw, ru, rv) {
+    var t = canvasTex(256, 256, function (x, w, h) { x.fillStyle = '#A0A0A0'; x.fillRect(0, 0, w, h); for (var i = 0; i < n; i++) draw(x, Math.random() * w, Math.random() * h); });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(ru, rv); return t;
+  }
+  var hpShell = M('#111214', 0.42, 0.2, { bumpScale: 0.05, bumpMap: noiseTex(1600, function (x, px, py) {
+    x.fillStyle = Math.random() < 0.5 ? '#606060' : '#E0E0E0'; x.beginPath(); x.arc(px, py, 1.5 + Math.random() * 3, 0, Math.PI * 2); x.fill();
+  }, 6, 2) });
+  var hpVelour = M('#8E9299', 1, 0, { map: noiseTex(2600, function (x, px, py) {
+    x.fillStyle = Math.random() < 0.5 ? 'rgba(80,80,84,0.3)' : 'rgba(235,235,240,0.3)'; x.fillRect(px, py, 2 + Math.random() * 3, 8 + Math.random() * 22);
+  }, 5, 2) });
+  var hpLabel = canvasTex(1024, 192, function (x, w, h) { x.clearRect(0, 0, w, h); txt(x, 'DT 770 PRO', w / 2, 138, 124, '#F4F5F7', 600, 'center'); });
+  var hpBrand = canvasTex(512, 96, function (x, w, h) { x.clearRect(0, 0, w, h); txt(x, 'beyerdynamic', w / 2, 66, 62, '#9BA0A8', 600, 'center'); });
+  function decal(tex) { return M('#ffffff', 0.5, 0, { map: tex, transparent: true, depthWrite: false }); }
+  function tube(pts, r, parent) {
+    var m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); })), 48, r, 8), M('#0B0B0C', 0.7));
+    m.castShadow = true; parent.add(m);
+  }
+  // Flache Gabel: Halbring um die Schale, oben in den Steg zum Kopfbügel auslaufend
+  var fork = new THREE.Shape(); fork.moveTo(5.6, -0.5); fork.lineTo(5.6, 0.6); fork.bezierCurveTo(5.5, 4.4, 1, 4.6, 0.9, 6.4); fork.lineTo(0.9, 7);
+  fork.lineTo(-0.9, 7); fork.lineTo(-0.9, 6.4); fork.bezierCurveTo(-1, 4.6, -5.5, 4.4, -5.6, 0.6); fork.lineTo(-5.6, -0.5); fork.lineTo(-4.95, -0.5); fork.lineTo(-4.95, 0);
+  fork.absarc(0, 0, 4.95, Math.PI, 0, true); fork.lineTo(4.95, -0.5); fork.closePath();
+  // Querbügel mit Schriftzug, gewölbt (Radius 8,3 um z = 2,4)
+  var bar = new THREE.Shape(); bar.absarc(0, 2.4, 8.2, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62, false); bar.lineTo(-4.8, 8.2); bar.lineTo(4.8, 8.2); bar.closePath();
+  [-1, 1].forEach(function (sd) {
+    // Je Seite: +z = nach außen, y = oben
+    var g = new THREE.Group(); g.position.y = -6.2; g.rotation.y = sd * Math.PI / 2; phones.add(g);
+    var cushion = new THREE.Mesh(new THREE.TorusGeometry(3.45, 1.25, 20, 64), hpVelour); cushion.position.z = 6.2; cushion.castShadow = true; cushion.receiveShadow = true; g.add(cushion);
+    var inner = cyl(2.5, 0.3, M('#08090A', 1), 32); inner.rotation.x = Math.PI / 2; inner.position.z = 6.2; g.add(inner);
+    lathe([[4.3, 6.8], [4.75, 7], [4.8, 7.3], [4.75, 8.1], [4.45, 8.35], [4.25, 8.35]], micBlack, g).rotation.x = Math.PI / 2;
+    lathe([[4.25, 8.35], [4.1, 8.85], [3.7, 9.35], [3, 9.8], [2, 10.15], [1, 10.35], [0, 10.4]], hpShell, g).rotation.x = Math.PI / 2;
+    extrude(fork, 0.15, g).position.z = 8.45;
+    var b = extrude(bar, 1.3, g); b.rotation.x = Math.PI / 2; b.position.y = 0.65;
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(8.33, 8.33, 1.3, 24, 1, true, -0.42, 0.84), decal(hpLabel)), 0, 0, 2.4));
+    [-5.2, 5.2].forEach(function (x) { g.add(at(rbox(1, 1.8, 1.3, 0.15, micBlack), x, 0, 8.5)); });
+    g.add(at(rbox(3.8, 2.2, 1.5, 0.3, micBlack), 0, 6.9, 8.65));
+    g.add(at(new THREE.Mesh(new THREE.PlaneGeometry(3, 0.56), decal(hpBrand)), 0, 6.9, 9.42));
+    tube([[1.4, 6, 8.2], [2.6, 5.2, 7.6], [2.8, 4.6, 7.4], [1.8, 4.2, 7.6]], 0.12, g);
+  });
+  // Anschlusskabel mit Knickschutz an der linken Schale, nach hinten über den Tisch
+  phones.add(at(cyl(0.38, 1.8, micKnob, 10), -7.7, -11.6, 0));
+  tube([[-7.7, -11, 0], [-7.8, -15, -0.5], [-9, -19, -4], [-14, -19.4, -18], [-22, -19.4, -40], [-26.5, -19.4, -48.5], [-27, -26, -50]], 0.2, phones);
+
+  // Tastenfeld: TreasLin N3 (baugleich Mirabox N3), gesteuert über OpenDeck. Schräges Pultgehäuse, 6 Displaytasten,
+  // 3 Tasten, 1 großer und 2 kleine Drehregler
+  var deck = new THREE.Group(); deck.position.set(-66, TOP + 0.3, 12); deck.rotation.y = 0.25; desk.add(deck);
+  var DW = 12.3, DD = 10;
+  // Seitenprofil (z, y) mit offenem Hohlraum unter der Frontplatte
+  var wedge = new THREE.Shape(); wedge.moveTo(3.9, 0.1); wedge.lineTo(4.1, 0.35); wedge.lineTo(-4, 6.1); wedge.lineTo(-4.9, 5.6); wedge.lineTo(-5.2, 4.7); wedge.lineTo(-4.5, 0.1); wedge.closePath();
+  var hollow = new THREE.Path(); hollow.moveTo(1.9, 0.8); hollow.lineTo(-3.5, 4.6); hollow.lineTo(-4.3, 4.2); hollow.lineTo(-3.8, 0.8); hollow.closePath(); wedge.holes.push(hollow);
+  var wedgeMesh = extrude(wedge, DW - 0.3, deck); wedgeMesh.rotation.y = -Math.PI / 2; wedgeMesh.position.x = DW / 2 - 0.15;
+  wedgeMesh.material = M('#070708', 0.6, 0.15);
+  var deckFace = new THREE.Group(); deckFace.position.set(0.0, 3.4, 0.15); deckFace.rotation.x = 0.62; deck.add(deckFace);
+  var deckMat = M('#08080A', 0.5, 0.2), deckKnurl = M('#0A0A0C', 0.5, 0.4, { flatShading: true }), deckCap = M('#1A1B1E', 0.28, 0.8);
+  deckFace.add(at(rbox(DW, 0.5, DD, 0.22, deckMat), 0, 0, 0));
+  // Position auf der Frontplatte als Anteil von Breite und Tiefe, y = Höhe über der Platte
+  function onFace(m, a, b, y) { deckFace.add(at(m, (a - 0.5) * DW, 0.25 + y, (b - 0.5) * DD)); }
+  var deckKey = M('#020203', 0.12, 0.4);
+  [0.235, 0.472].forEach(function (b) { [0.213, 0.374, 0.535].forEach(function (a) { onFace(rbox(1.82, 0.5, 1.82, 0.18, deckKey), a, b, 0.12); }); });
+  // Echte Tastenbilder spielt werkbank.py beim Start als window.WERKBANK_DECK ein (bleiben lokal, nicht im Repo); sonst Beispieltasten
+  var deckKeys = window.WERKBANK_DECK || [['#0FA3B1', '▶'], ['#D6456B', '♪'], ['#7A4FD0', '★'], ['#8E2BA8', '✉'], ['#2F6FDE', '⚙'], ['#3C9A1E', '☰']].map(function (k) { return { color: k[0], text: k[1] }; });
+  var deckTex = canvasTex(936, 750, function (x, w, h) {
+    x.clearRect(0, 0, w, h);
+    deckKeys.forEach(function (k, i) {
+      var cx = 156 + (i % 3) * 312, cy = 187 + Math.floor(i / 3) * 375, s = 244;
+      x.save(); x.beginPath(); x.roundRect(cx - s / 2, cy - s / 2, s, s, 34); x.clip();
+      x.fillStyle = k.color || '#000000'; x.fillRect(cx - s / 2, cy - s / 2, s, s);
+      if (k.pic) x.drawImage(k.pic, cx - s / 2, cy - s / 2, s, s);
+      if (k.text) { x.textBaseline = 'middle'; txt(x, k.text, cx, cy + 4, k.color ? 130 : 40, '#FFFFFF', 600, 'center'); }
+      x.restore();
+    });
+  });
+  deckKeys.forEach(function (k) {
+    if (!k.img) return;
+    var im = new Image(); im.onload = function () { k.pic = im; deckTex.repaint(); requestRender(); }; im.src = k.img;
+  });
+  onFace(glowDecal(deckTex, 3 * 0.161 * DW, 2 * 0.237 * DD), 0.374, 0.3535, 0.385);
+  [0.22, 0.385, 0.55].forEach(function (a) { onFace(cyl(0.8, 0.06, deckKey, 40), a, 0.765, 0.01); onFace(cyl(0.6, 0.35, deckMat, 40), a, 0.765, 0.15); });
+  [[0.82, 0.27, 1.5, 1.3], [0.74, 0.68, 0.72, 1.1], [0.905, 0.68, 0.72, 1.1]].forEach(function (k) {
+    onFace(cyl(k[2] * 1.15, 0.3, deckMat, 48), k[0], k[1], 0.15);
+    onFace(cyl(k[2], k[3], deckKnurl, 56), k[0], k[1], 0.3 + k[3] / 2);
+    onFace(cyl(k[2] * 0.94, 0.06, deckCap, 48), k[0], k[1], 0.33 + k[3]);
+  });
+  tube([[-67.2, TOP + 1.2, 7.6], [-66.8, TOP + 0.5, 4], [-64.5, TOP + 0.5, -5], [-66, TOP + 0.25, -20], [-67, TOP + 0.25, -38], [-67.2, TOP - 6, -42.5]], 0.2, desk);
 
   // ---------- PC: Zweikammer-Gehäuse, Glas vorne und links ----------
   // Lokale Koordinaten: x = -15,5 (Glasseite) … +15,5 (Außenwand der Rückkammer), y = Boden … Deckel, z = -21 (Rückseite) … +21 (Glasfront)
