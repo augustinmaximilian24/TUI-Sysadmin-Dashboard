@@ -1604,7 +1604,7 @@ mod tests {
     #[test]
     fn route_waypoints_laesst_das_ziel_selbst_aus() {
         let route = vec![
-            hop([62, 155, 242, 122], Some("Deutschland"), Some((51.0, 9.0))),
+            hop([203, 0, 113, 122], Some("Deutschland"), Some((51.0, 9.0))),
             hop([8, 8, 8, 8], Some("Vereinigte Staaten"), Some((38.0, -97.0))),
         ];
         let result = route_waypoints(&route, Ipv4Addr::new(8, 8, 8, 8));
@@ -1617,9 +1617,9 @@ mod tests {
         // Kern der Anforderung "alle Hops zeigen": drei Router im selben
         // Land sind drei Zwischenschritte, nicht einer.
         let route = vec![
-            hop([62, 155, 242, 122], Some("Deutschland"), Some((51.0, 9.0))),
-            hop([80, 157, 207, 46], Some("Deutschland"), Some((51.0, 9.0))),
-            hop([80, 157, 131, 165], Some("Deutschland"), Some((51.0, 9.0))),
+            hop([203, 0, 113, 122], Some("Deutschland"), Some((51.0, 9.0))),
+            hop([198, 51, 100, 46], Some("Deutschland"), Some((51.0, 9.0))),
+            hop([198, 51, 100, 165], Some("Deutschland"), Some((51.0, 9.0))),
         ];
         assert_eq!(route_waypoints(&route, Ipv4Addr::new(8, 8, 8, 8)).len(), 3);
     }
@@ -1635,7 +1635,7 @@ mod tests {
                 precise: None,
             },
             hop([192, 168, 178, 1], Some("lokales Netz"), None),
-            hop([62, 155, 242, 122], Some("Deutschland"), Some((51.0, 9.0))),
+            hop([203, 0, 113, 122], Some("Deutschland"), Some((51.0, 9.0))),
         ];
         assert_eq!(route_waypoints(&route, Ipv4Addr::new(8, 8, 8, 8)).len(), 1);
     }
@@ -1786,8 +1786,8 @@ mod tests {
         let mut point = test_point(
             LocationSource::Country,
             vec![
-                route_hop([62, 155, 242, 122], "DE", Some(("Frankfurt", 50.11, 8.68))),
-                route_hop([80, 157, 207, 46], "DE", Some(("München", 48.14, 11.58))),
+                route_hop([203, 0, 113, 122], "DE", Some(("Frankfurt", 50.11, 8.68))),
+                route_hop([198, 51, 100, 46], "DE", Some(("München", 48.14, 11.58))),
                 route_hop([84, 1, 1, 1], "DE", None),
             ],
         );
@@ -1805,7 +1805,7 @@ mod tests {
         let mut point = test_point(
             LocationSource::Country,
             vec![route_hop(
-                [62, 155, 242, 122],
+                [203, 0, 113, 122],
                 "FR",
                 Some(("Paris", 48.85, 2.35)),
             )],
@@ -1818,7 +1818,7 @@ mod tests {
     #[test]
     fn refine_from_route_laesst_genauere_quellen_unberuehrt() {
         let route = vec![route_hop(
-            [62, 155, 242, 122],
+            [203, 0, 113, 122],
             "DE",
             Some(("Frankfurt", 50.11, 8.68)),
         )];
@@ -1835,7 +1835,7 @@ mod tests {
     fn refine_from_route_ohne_ortshinweis_aendert_nichts() {
         let mut point = test_point(
             LocationSource::Country,
-            vec![route_hop([62, 155, 242, 122], "DE", None)],
+            vec![route_hop([203, 0, 113, 122], "DE", None)],
         );
         refine_from_route(&mut point);
         assert_eq!(point.source, LocationSource::Country);

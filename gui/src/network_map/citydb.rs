@@ -450,7 +450,7 @@ mod tests {
             [8, 8, 8, 8],
             [1, 1, 1, 1],
             [93, 184, 216, 34],
-            [62, 155, 242, 122],
+            [193, 99, 144, 80],
         ] {
             let ip = Ipv4Addr::from(ip);
             eprintln!("{ip}: {:?}", db.lookup_v4(ip));
@@ -459,9 +459,9 @@ mod tests {
             .lookup_v4(Ipv4Addr::new(8, 8, 8, 8))
             .expect("8.8.8.8 ist verzeichnet");
         assert_eq!(google.country, "US");
-        let telekom = db
-            .lookup_v4(Ipv4Addr::new(62, 155, 242, 122))
-            .expect("Telekom-Router");
-        assert_eq!(telekom.country, "DE");
+        let heise = db
+            .lookup_v4(Ipv4Addr::new(193, 99, 144, 80))
+            .expect("heise.de ist verzeichnet");
+        assert_eq!(heise.country, "DE");
     }
 }
