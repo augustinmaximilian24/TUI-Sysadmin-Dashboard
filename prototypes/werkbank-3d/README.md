@@ -62,6 +62,8 @@ Detailseite in der Werkbank (statt eigener Tabs), Esc führt zurück:
   fächert ihre Knoten auf, Klick auf einen Knoten zeigt seine Nachbarn. Die
   `graph.json` von graphify und homegraph liest `werkbank.py` beim Start und
   spielt sie nur zur Laufzeit ein; sie liegen nie im Repo.
+- Die Icons auf dem Tastenfeld kommen aus dem aktiven OpenDeck-Profil, ebenfalls
+  nur beim Start eingelesen und nie im Repo; ohne OpenDeck erscheinen Beispieltasten.
 - **27" oben**: Weltkugel mit allen Endstandorten und der Zahl der
   Verbindungen. Die Daten liefert die GUI selbst: `logsentry-gui
   --netzkarte-json` startet ohne Fenster dieselben Hintergrund-Threads wie der
