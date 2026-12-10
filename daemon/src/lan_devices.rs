@@ -233,17 +233,17 @@ mod tests {
 
     #[test]
     fn parse_ip_neigh_ignoriert_ipv6_zeilen_desselben_geraets() {
-        // Reales Beispiel aus `ip neigh show`: dieselbe MAC taucht für ihre
+        // Ausgabeformat von `ip neigh show`: dieselbe MAC taucht für ihre
         // IPv4- und IPv6-Adressen in getrennten Zeilen auf. Ohne
         // IPv4-Filter würde die IPv6-Zeile je nach Reihenfolge die zuvor
         // gemerkte IPv4-Adresse überschreiben (siehe Moduldoc an der
         // Filterstelle).
-        let output = "192.168.178.53 dev wlp13s0 lladdr d8:49:2f:ce:1f:b9 STALE\n\
-                       fe80::da49:2fff:fece:1fb9 dev wlp13s0 lladdr d8:49:2f:ce:1f:b9 STALE\n\
-                       2003:e9:5703:e00:da49:2fff:fece:1fb9 dev wlp13s0 lladdr d8:49:2f:ce:1f:b9 STALE\n";
+        let output = "192.168.178.53 dev wlp13s0 lladdr 00:00:5e:00:53:1f STALE\n\
+                       fe80::200:5eff:fe00:531f dev wlp13s0 lladdr 00:00:5e:00:53:1f STALE\n\
+                       2001:db8:0:1:200:5eff:fe00:531f dev wlp13s0 lladdr 00:00:5e:00:53:1f STALE\n";
         assert_eq!(
             parse_ip_neigh(output),
-            vec![("192.168.178.53".to_string(), "d8:49:2f:ce:1f:b9".to_string())]
+            vec![("192.168.178.53".to_string(), "00:00:5e:00:53:1f".to_string())]
         );
     }
 

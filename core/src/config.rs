@@ -450,7 +450,7 @@ pub struct QuietConfig {
 }
 
 impl QuietConfig {
-    /// Default-Masken für die auf HauptPc identifizierten Wartungs-
+    /// Default-Masken für die auf dem Desktop identifizierten Wartungs-
     /// Templates (siehe Anomalie-Review vom 2026-09-21): Timeshift-Backup-
     /// Mounts, dpkg-db-backup, logrotate, man-db, flatpak-system-helper
     /// sowie die cron-internen `CMD`/`LIST`-Protokollzeilen für

@@ -68,7 +68,7 @@ pub fn trace(target: Ipv4Addr, max_hops: u8, timeout_secs: u64) -> Vec<Hop> {
 /// damit sie ohne Netzwerkzugriff mit festen Fixtures testbar ist
 /// (Regel 25).
 ///
-/// Format je Hop-Zeile: `  3.|-- 62.153.181.94   0.0%  1  9.4 ...`, wobei
+/// Format je Hop-Zeile: `  3.|-- 198.51.100.94   0.0%  1  9.4 ...`, wobei
 /// ein nicht antwortender Hop als `???` erscheint. Es wird **nichts**
 /// gefiltert: welche Hops interessant sind (öffentlich, verortbar),
 /// entscheidet der Aufrufer -- hier soll das Messergebnis unverfälscht
@@ -99,16 +99,17 @@ fn parse_report(text: &str) -> Vec<Hop> {
 mod tests {
     use super::*;
 
-    /// Echte, gekürzte Ausgabe von `mtr -n --report --report-cycles 1`
-    /// dieses Systems (Regel 25: feste Fixture statt Live-Messung im Test).
+    /// Ausgabe im Format von `mtr -n --report --report-cycles 1` mit
+    /// Dokumentationsadressen nach RFC 5737 (Regel 25: feste Fixture statt
+    /// Live-Messung im Test).
     const FIXTURE: &str = "\
 Start: 2026-09-23T19:12:24+0200
-HOST: HauptPc                     Loss%   Snt   Last   Avg  Best  Wrst StDev
+HOST: beispiel                    Loss%   Snt   Last   Avg  Best  Wrst StDev
   1.|-- 192.168.178.1              0.0%     1    2.3   2.3   2.3   2.3   0.0
-  2.|-- 62.155.242.122             0.0%     1    6.6   6.6   6.6   6.6   0.0
+  2.|-- 203.0.113.122              0.0%     1    6.6   6.6   6.6   6.6   0.0
   3.|-- ???                       100.0     1    0.0   0.0   0.0   0.0   0.0
-  4.|-- 80.157.207.46              0.0%     1    9.4   9.4   9.4   9.4   0.0
-  5.|-- 80.157.207.46              0.0%     1    9.5   9.5   9.5   9.5   0.0
+  4.|-- 198.51.100.46              0.0%     1    9.4   9.4   9.4   9.4   0.0
+  5.|-- 198.51.100.46              0.0%     1    9.5   9.5   9.5   9.5   0.0
   6.|-- 8.8.8.8                    0.0%     1    9.7   9.7   9.7   9.7   0.0
 ";
 
@@ -119,9 +120,9 @@ HOST: HauptPc                     Loss%   Snt   Last   Avg  Best  Wrst StDev
             hops,
             vec![
                 Some(Ipv4Addr::new(192, 168, 178, 1)),
-                Some(Ipv4Addr::new(62, 155, 242, 122)),
+                Some(Ipv4Addr::new(203, 0, 113, 122)),
                 None, // "???" -- Hop ohne Antwort bleibt als Lücke erhalten
-                Some(Ipv4Addr::new(80, 157, 207, 46)),
+                Some(Ipv4Addr::new(198, 51, 100, 46)),
                 Some(Ipv4Addr::new(8, 8, 8, 8)),
             ]
         );
@@ -131,7 +132,7 @@ HOST: HauptPc                     Loss%   Snt   Last   Avg  Best  Wrst StDev
     fn derselbe_router_auf_mehreren_ttls_zaehlt_einmal() {
         // Hop 4 und 5 der Fixture sind dieselbe Adresse.
         let hops = parse_report(FIXTURE);
-        assert_eq!(hops.iter().filter(|h| **h == Some(Ipv4Addr::new(80, 157, 207, 46))).count(), 1);
+        assert_eq!(hops.iter().filter(|h| **h == Some(Ipv4Addr::new(198, 51, 100, 46))).count(), 1);
     }
 
     #[test]
