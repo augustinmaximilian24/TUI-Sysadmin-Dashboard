@@ -83,11 +83,24 @@ def load_deck():
         return None
 
 
+# Motiv des Mauspads (lizenzgeschützt, daher nur lokal und nie im Repo); fehlt die Datei, zeigt die Seite eine eigene Karte.
+PAD = Path("~/.local/share/logsentry/werkbank-mauspad.jpg").expanduser()
+
+
+def load_pad():
+    """Mauspad-Bild als Data-URI oder None."""
+    try:
+        return "data:image/jpeg;base64," + base64.b64encode(PAD.read_bytes()).decode()
+    except OSError:
+        return None
+
+
 graphs = {k: v for k, v in ((k, load_graph(p)) for k, p in GRAPHS.items()) if v}
 content = WebKit2.UserContentManager()
 content.add_script(WebKit2.UserScript.new(
     "window.WERKBANK_GRAPHS = " + json.dumps(graphs, ensure_ascii=False) + ";"
-    "window.WERKBANK_DECK = " + json.dumps(load_deck(), ensure_ascii=False) + ";",
+    "window.WERKBANK_DECK = " + json.dumps(load_deck(), ensure_ascii=False) + ";"
+    "window.WERKBANK_PAD = " + json.dumps(load_pad()) + ";",
     WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
 
 # Live-Werte vom Daemon (nur lesend: Hello mit Abo, danach werden nur Zeilen gelesen; keine Aktionen).
