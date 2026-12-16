@@ -1438,7 +1438,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     if (pg.kind === 'router' || pg.kind === 'devices') { renderList(); showInfo(); }
   }
 
-  // Lautsprecher (Marshall) vor dem Fuß des Hauptmonitors: schwarzes Gehäuse, Stoffgitter mit Messingrahmen,
+  // Lautsprecher (Marshall) auf dem flachen Fuß der beiden mittleren Monitore: schwarzes Gehäuse, Stoffgitter mit Messingrahmen,
   // weißer Schriftzug vorne (Schreibschrift Z003 als Annäherung, nicht das Original-Logo)
   var marshallTex = canvasTex(720, 320, function (x, w, h) {
     x.fillStyle = '#0B0B0C'; x.fillRect(0, 0, w, h);
@@ -1448,10 +1448,11 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     x.font = 'italic 150px "Z003", "URW Chancery L", cursive'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = '#F4F1EA'; x.fillText('Marshall', w / 2, h / 2 + 6); x.textAlign = 'left'; x.textBaseline = 'alphabetic';
   });
-  desk.add(at(rbox(18, 8, 9, 1, M('#151618', 0.7, 0.1)), MAIN_X, TOP + 4, 0));
+  var speaker = new THREE.Group(); speaker.position.set(MAIN_X, TOP + 1.2, -16.6); desk.add(speaker);  // Fußplatte: 1,2 cm dick, Vorderkante z = -11,5
+  speaker.add(at(rbox(18, 8, 9, 1, M('#151618', 0.7, 0.1)), 0, 4, 0));
   var marshallFront = new THREE.Mesh(new THREE.PlaneGeometry(16.6, 7.2), M('#ffffff', 0.85, 0, { map: marshallTex }));
-  marshallFront.position.set(MAIN_X, TOP + 4, 4.52); desk.add(marshallFront);
-  desk.add(at(box(14, 0.2, 0.2, M('#B8955A', 0.3, 0.8)), MAIN_X, TOP + 8.05, 2.5));
+  marshallFront.position.set(0, 4, 4.52); speaker.add(marshallFront);
+  speaker.add(at(box(14, 0.2, 0.2, M('#B8955A', 0.3, 0.8)), 0, 8.05, 2.5));
 
   // Tastatur: Razer Ornata V3 (44,3 × 14,4 cm), deutsches Layout, schwarz, golden hinterleuchtet
   var kb = new THREE.Group(); kb.position.set(MAIN_X, TOP, 18); desk.add(kb);
@@ -1576,9 +1577,9 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   var wheel = cyl(1, 0.62, M('#0A0B0C', 0.7, 0.1, { flatShading: true }), 26); wheel.rotation.z = Math.PI / 2; wheel.position.set(0, 2.75, -4.1); mouse.add(wheel);
   mousePatch(0.6, 0.79, num(Math.PI / 2 - 0.36), num(Math.PI / 2 + 0.36), 0.03,
     new THREE.MeshBasicMaterial({ map: snakeLogo('#FFA41C'), transparent: true, depthWrite: false, toneMapped: false })).castShadow = false;
-  // Mikrofon: Blue Yeti in Schwarz, 29,5 cm hoch (Schriftzug als Annäherung, nicht das Original-Logo). +z = Vorderseite
+  // Mikrofon: Blue Yeti in Schwarz ohne Standfuß, am Arm (Schriftzug als Annäherung, nicht das Original-Logo). +z = Vorderseite
   var mic = new THREE.Group(); mic.position.set(-78, TOP, -6); mic.rotation.y = 0.35; desk.add(mic);
-  var micBlack = M('#141517', 0.42, 0.35), micSide = M('#141517', 0.42, 0.35, { side: THREE.DoubleSide }), micKnob = M('#1B1C1F', 0.5, 0.3, { flatShading: true });
+  var micBlack = M('#141517', 0.42, 0.35), micKnob = M('#1B1C1F', 0.5, 0.3, { flatShading: true });
   function lathe(pts, mat, parent) {
     var m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 64), mat);
     m.castShadow = true; m.receiveShadow = true; (parent || mic).add(m); return m;
@@ -1587,25 +1588,9 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     var m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 2, curveSegments: 32 }), micBlack);
     m.castShadow = true; m.receiveShadow = true; (parent || mic).add(m); return m;
   }
-  // Runder Fuß mit Gummirand und abgeschrägter Kante
-  lathe([[0, 0], [6, 0], [6, 0.3]], M('#060607', 0.95));
-  lathe([[6.2, 0.3], [6.25, 0.4], [6.25, 0.85], [6.1, 1], [5.1, 1.65], [4.95, 1.7], [4.85, 1.6], [0, 1.6]], micSide);
-  // Bogenförmiger Ständer, nach hinten geneigt
-  var arch = new THREE.Shape();
-  arch.moveTo(-3.6, -0.4); arch.lineTo(-3.4, 4.6); arch.bezierCurveTo(-3.3, 7, -1.5, 7, -1.5, 9); arch.lineTo(-1.5, 11.4);
-  arch.lineTo(1.5, 11.4); arch.lineTo(1.5, 9); arch.bezierCurveTo(1.5, 7, 3.3, 7, 3.4, 4.6); arch.lineTo(3.6, -0.4);
-  arch.lineTo(2.3, -0.4); arch.lineTo(2.1, 3.6); arch.bezierCurveTo(2, 6.4, -2, 6.4, -2.1, 3.6); arch.lineTo(-2.3, -0.4); arch.closePath();
-  var leg = extrude(arch, 0.6); leg.position.set(0, 1.6, 2.2); leg.rotation.x = -0.69;
-  // Bügel: Halbring hinter dem Korpus, seitlich hochgezogene Arme mit Rändelschrauben
-  var ring = new THREE.Shape(); ring.absarc(0, 0, 5.2, 0, Math.PI, false); ring.absarc(0, 0, 4.8, Math.PI, 0, true); ring.closePath();
-  var yokeRing = extrude(ring, 2.8); yokeRing.rotation.x = -Math.PI / 2; yokeRing.position.y = 9.6;
-  var arm = new THREE.Shape(); arm.moveTo(1.4, 0.4); arm.lineTo(1.4, 6.7); arm.absarc(0, 6.7, 1.4, 0, Math.PI, false); arm.lineTo(-1.4, 0.4); arm.quadraticCurveTo(0, -0.4, 1.4, 0.4);
-  [-1, 1].forEach(function (sd) {
-    var a = extrude(arm, 0.4); a.rotation.y = Math.PI / 2; a.position.set(sd * 5 - 0.2, 9.6, 0);
-    var axle = cyl(0.6, 1.6, micBlack); axle.rotation.z = Math.PI / 2; axle.position.set(sd * 4.6, 16.3, 0); mic.add(axle);
-    var screw = cyl(1.25, 1.4, micKnob, 28); screw.rotation.z = Math.PI / 2; screw.position.set(sd * 6.1, 16.3, 0); mic.add(screw);
-    var cap = cyl(0.95, 0.1, micBlack, 32); cap.rotation.z = Math.PI / 2; cap.position.set(sd * 6.84, 16.3, 0); mic.add(cap);
-  });
+  // Gewinde an der Unterseite (Fuß und Bügel sind abgenommen, das Mikrofon hängt am Arm) und seitliche Gewindekappen
+  mic.add(at(cyl(1.5, 0.5, micBlack, 32), 0, 10.7, 0)); mic.add(at(cyl(0.8, 1.2, micKnob, 24), 0, 10, 0));
+  [-1, 1].forEach(function (sd) { var c = cyl(0.7, 0.3, micKnob, 24); c.rotation.z = Math.PI / 2; mic.add(at(c, sd * 4.15, 16.3, 0)); });
   // Korpus und Ring unter dem Gitter
   lathe([[0, 10.9], [3.1, 10.9], [3.6, 11.1], [3.95, 11.6], [4.1, 12.4], [4.1, 23.1]], micBlack);
   lathe([[4.1, 23.1], [4.4, 23.2], [4.45, 23.4], [4.2, 24.2], [4, 24.3]], M('#1E1F22', 0.22, 0.7));
@@ -1641,8 +1626,31 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   micDial(0.3, 0.1, M('#3A0404', 0.5, 0, { emissive: new THREE.Color('#E01010'), emissiveIntensity: 0.8, toneMapped: false }), 18.2, 4.47);
   micDial(1, 0.9, micKnob, 15.3, 4.4); micDial(0.72, 0.1, M('#3A3C41', 0.35, 0.5), 15.3, 4.88);
   micDial(0.85, 0.9, micKnob, 19.5, -4.4); micDial(0.85, 0.9, micKnob, 16.2, -4.4);
-  // USB-Kabel von der Unterseite nach hinten über den Tisch
-  tube([[-1.8, 11, 0.5], [-2, 8, 0.5], [-4.5, 3.5, -1.5], [-8, 0.3, -6], [-5, 0.25, -16], [2, 0.25, -30], [4, 0.2, -37.5], [4.2, -6, -38.5]], 0.22, mic);
+  // Beweglicher, flacher Mikrofonarm (Low-Profile), hinten links an die Tischplatte geklemmt: zwei waagerechte Armteile
+  // knapp über dem Tisch, alle Gelenke drehen um senkrechte Achsen. Punkte als [x, z], Höhen in cm über der Tischplatte
+  var boom = new THREE.Group(); boom.position.set(0, TOP, 0); desk.add(boom);
+  var A0 = [-92, -37], A1 = [-96, -16.5], A2 = [-78, -6], H1 = 5, H2 = 7.7;
+  var boomM = P('#1B1C1F', 0.45, 0.45, { envMapIntensity: 0.3 });
+  // Tischklemme: Platte oben, Rücken an der Kante, Schraube von unten
+  boom.add(at(rbox(6, 0.9, 7, 0.3, boomM), -92, 0.45, -38)); boom.add(at(rbox(6, 8.2, 1.2, 0.3, boomM), -92, -2.8, -41.8)); boom.add(at(rbox(6, 1, 5.5, 0.3, boomM), -92, -6.6, -39.4));
+  boom.add(at(cyl(0.5, 4.4, monChin, 16), -92, -5.6, -38.4)); boom.add(at(cyl(1.5, 0.5, monIn, 24), -92, -3.3, -38.4)); boom.add(at(cyl(1.7, 0.8, monChin, 24), -92, -8, -38.4));
+  function beam(p, q, y) {  // waagerechtes Flachprofil mit Kabelkanal auf der Oberseite
+    var dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz), g = new THREE.Group();
+    g.position.set((p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2); g.rotation.y = Math.atan2(dx, dz); boom.add(g);
+    g.add(rbox(3, 1.7, len, 0.5, boomM)); g.add(at(box(1.1, 0.06, len - 5, monIn), 0, 0.86, 0));
+  }
+  beam(A0, A1, H1); beam(A1, A2, H2);
+  [[A0, 1.9, 0.9, H1 + 1.2], [A1, 1.9, H1 - 1.2, H2 + 1.2], [A2, 1.7, H2 - 1.2, H2 + 1.2]].forEach(function (j) {  // [Punkt, Radius, unten, oben]
+    boom.add(at(cyl(j[1], j[3] - j[2], monChin, 36), j[0][0], (j[2] + j[3]) / 2, j[0][1]));
+    boom.add(at(cyl(j[1] * 0.72, 0.12, boomM, 32), j[0][0], j[3] + 0.05, j[0][1]));
+  });
+  var lock = cyl(0.8, 1.4, micKnob, 20); lock.rotation.x = Math.PI / 2; boom.add(at(lock, A0[0], 2.4, A0[1] + 2.3));  // Feststellschraube
+  boom.add(at(cyl(0.95, 1.1, boomM, 28), A2[0], 9.4, A2[1]));  // Aufnahme für das Mikrofongewinde
+  // USB-Kabel: vom Mikrofon in den Kabelkanal, am Gelenk vorbei und hinten über die Tischkante
+  function onArm(p, q, t, y) { return [p[0] + (q[0] - p[0]) * t, y, p[1] + (q[1] - p[1]) * t]; }
+  cable(boom, [[-79.6, 11, -7.2], [-80.8, 9.6, -7.9], onArm(A2, A1, 0.28, H2 + 0.95), onArm(A2, A1, 0.6, H2 + 0.95), onArm(A2, A1, 0.84, H2 + 1.1), [-93.4, H2 + 0.3, -18.2], [-93.6, H1 + 1.6, -20.5],
+    onArm(A1, A0, 0.4, H1 + 0.95), onArm(A1, A0, 0.8, H1 + 0.95), [-90, H1 + 0.6, -36.5], [-88.6, 3, -40], [-88.4, 0.4, -42.2], [-88.4, -7, -42.6]], 0.24, monCable);
+  bake(boom);
   // Kopfhörerständer links, leicht gedreht, damit die rechte Schale zur Kamera zeigt
   var hstand = new THREE.Group(); hstand.position.set(-90, TOP, 14); hstand.rotation.y = -0.5; desk.add(hstand);
   hstand.add(at(rbox(10, 1.2, 10, 0.5, dark), 0, 0.6, 0)); hstand.add(at(cyl(0.9, 26, dark), 0, 13.5, 0));
