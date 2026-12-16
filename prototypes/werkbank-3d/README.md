@@ -62,6 +62,9 @@ Detailseite in der Werkbank (statt eigener Tabs), Esc führt zurück:
   fächert ihre Knoten auf, Klick auf einen Knoten zeigt seine Nachbarn. Die
   `graph.json` von graphify und homegraph liest `werkbank.py` beim Start und
   spielt sie nur zur Laufzeit ein; sie liegen nie im Repo.
+- Das Motiv des Mauspads liest `werkbank.py` aus
+  `~/.local/share/logsentry/werkbank-mauspad.jpg` (Seitenverhältnis 9:4). Es ist
+  lizenzgeschützt und liegt nie im Repo; ohne Datei erscheint eine eigene Karte.
 - Die Icons auf dem Tastenfeld kommen aus dem aktiven OpenDeck-Profil, ebenfalls
   nur beim Start eingelesen und nie im Repo; ohne OpenDeck erscheinen Beispieltasten.
 - **27" oben**: Weltkugel mit allen Endstandorten und der Zahl der
