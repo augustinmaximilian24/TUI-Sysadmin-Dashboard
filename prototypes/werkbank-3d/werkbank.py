@@ -21,41 +21,12 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import Gdk, GLib, Gtk, WebKit2  # noqa: E402
 
+from graphen import load_all  # noqa: E402
+
 # Muss zur StartupWMClass der .desktop-Datei passen, damit die Taskleiste das Fenster dem Starter zuordnet.
 GLib.set_prgname("logsentry-werkbank")
 Gdk.set_program_class("logsentry-werkbank")
 page = Path(__file__).resolve().with_name("index.html")
-
-# Dieselben Dateien wie die Graph-Tabs der GUI (Defaults aus core/src/config.rs). Sie werden nur zur Laufzeit
-# eingespielt und landen nie im Repo; fehlt eine Datei, zeigt die Seite Beispieldaten.
-GRAPHS = {
-    "kg": "~/.claude/activity-log/graphify-out/graph.json",
-    "home": "~/.local/share/homegraph/graph.json",
-}
-
-
-def load_graph(path):
-    """Liest eine graph.json (NetworkX node_link_data) und verdichtet sie auf das Format der Seite."""
-    try:
-        g = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        print(f"Graph nicht geladen ({path}): {e}", file=sys.stderr)
-        return None
-    groups, group_idx, ids, nodes = [], {}, {}, []
-    for n in g.get("nodes", []):
-        name = str(n.get("community_name") or n.get("community") or "ohne Gruppe")
-        if name not in group_idx:
-            group_idx[name] = len(groups)
-            groups.append(name)
-        ids[n["id"]] = len(nodes)
-        nodes.append([str(n.get("label") or n["id"]), group_idx[name]])
-    links = [
-        [ids[l["source"]], ids[l["target"]], int(l.get("confidence") == "EXTRACTED")]
-        for l in g.get("links", [])
-        if l.get("source") in ids and l.get("target") in ids
-    ]
-    return {"groups": groups, "nodes": nodes, "links": links}
-
 
 # Tastenbilder des aktiven OpenDeck-Profils für das Tastenfeld auf dem Tisch, ebenfalls nur zur Laufzeit.
 OPENDECK = Path("~/.var/app/me.amankhanna.opendeck/config/opendeck").expanduser()
@@ -95,10 +66,9 @@ def load_pad():
         return None
 
 
-graphs = {k: v for k, v in ((k, load_graph(p)) for k, p in GRAPHS.items()) if v}
 content = WebKit2.UserContentManager()
 content.add_script(WebKit2.UserScript.new(
-    "window.WERKBANK_GRAPHS = " + json.dumps(graphs, ensure_ascii=False) + ";"
+    "window.WERKBANK_GRAPHS = " + json.dumps(load_all(), ensure_ascii=False) + ";"
     "window.WERKBANK_DECK = " + json.dumps(load_deck(), ensure_ascii=False) + ";"
     "window.WERKBANK_PAD = " + json.dumps(load_pad()) + ";",
     WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
