@@ -1154,7 +1154,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       } };
   }
   // Festplatten-Stadt (stadt.py): nur da, wenn werkbank.py eine gebaute Seite gefunden hat. Vorschau: ein Haus je Viertel.
-  var STADT = window.WERKBANK_STADT, STADT_COL = ['#c47a5c', '#94809a', '#7690a3', '#d0ab66', '#8a9c74', '#c9968c'];
+  var STADT = window.WERKBANK_STADT, STADT_COL = ['#3fb4d6', '#8d7fe0', '#6385ab', '#4fcf9e', '#4486e0', '#74d8d6'];
   function stadtGb(kb) { return fmtNum(kb / 1048576, 0) + ' GB'; }  // wie in der Stadt: 1 GB = 1024³ Byte
   function drawStadt(x, X, Y, W, H, f) {
     var hs = STADT.hoods.slice(0, 12), n = 4, s = Math.min(W / 9, H / 7.4), ox = X + W / 2 + s * 0.5, oy = Y + H * 0.5;
