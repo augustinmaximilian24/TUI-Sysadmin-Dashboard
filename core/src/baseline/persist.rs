@@ -16,7 +16,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use redb::{Database, ReadableTable, ReadableTableMetadata, TableDefinition};
+use redb::{
+    Builder, Database, DatabaseError, ReadableTable, ReadableTableMetadata, TableDefinition,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -36,6 +38,12 @@ const TEMPLATES: TableDefinition<u64, &str> = TableDefinition::new("templates");
 const BASELINES: TableDefinition<[u8; 17], &str> = TableDefinition::new("baselines");
 const UNIT_PROFILES: TableDefinition<u64, &str> = TableDefinition::new("unit_profiles");
 const SILENCED: TableDefinition<u64, &str> = TableDefinition::new("silenced");
+
+/// Obergrenze des `redb`-Seiten-Caches. Der Default von `redb` (1 GiB) liegt
+/// über dem `MemoryMax=256M` der systemd-Unit: da jede Sicherung den ganzen
+/// Bestand neu schreibt, trieb er den Daemon nach wenigen Minuten ans Limit
+/// und in den Swap.
+const CACHE_SIZE_BYTES: usize = 16 * 1024 * 1024;
 
 const META_SCHEMA_VERSION: &str = "schema_version";
 const META_HOSTNAME: &str = "hostname";
@@ -111,6 +119,11 @@ struct Dump<'a> {
     state: &'a PersistedState,
 }
 
+/// Öffnet oder erstellt die `redb`-Datei mit begrenztem Cache.
+fn create_database(path: &Path) -> Result<Database, DatabaseError> {
+    Builder::new().set_cache_size(CACHE_SIZE_BYTES).create(path)
+}
+
 /// Geöffnete Baseline-Datenbank. Der Daemon ist einziger Schreiber
 /// (`redb` erzwingt das über einen Datei-Lock).
 #[derive(Debug)]
@@ -145,7 +158,7 @@ impl BaselineDb {
             }
         }
 
-        let db = match Database::create(path) {
+        let db = match create_database(path) {
             Ok(db) => db,
             Err(err) => {
                 let moved = move_aside(path, "corrupt")?;
@@ -155,7 +168,7 @@ impl BaselineDb {
                     fehler = %err,
                     "Baseline-Datei unlesbar, beginne mit leerer Datenbank"
                 );
-                Database::create(path).map_err(redb::Error::from)?
+                create_database(path).map_err(redb::Error::from)?
             }
         };
 
@@ -758,14 +771,13 @@ mod tests {
         }
 
         let db = BaselineDb::open(&path, "testhost", 10).expect("wieder öffnen");
-        assert!(
-            !db.load()
-                .expect("laden")
-                .expect("Bestand vorhanden")
-                .baselines
-                .histograms
-                .is_empty()
-        );
+        assert!(!db
+            .load()
+            .expect("laden")
+            .expect("Bestand vorhanden")
+            .baselines
+            .histograms
+            .is_empty());
     }
 
     #[test]
