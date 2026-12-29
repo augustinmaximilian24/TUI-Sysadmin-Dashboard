@@ -106,6 +106,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
 /* Interaktive Graph-Seite: immer dunkel wie der Wissensgraph-Tab der GUI */
 .gpage { position: absolute; inset: 0; background: #03060A; z-index: 5; color-scheme: dark; }
 .gpage canvas { cursor: grab; }
+.gframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #09090A; }
 .ginfo { position: absolute; right: 12px; top: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; background: rgba(6,24,34,0.88); border: 1px solid #28292E; border-radius: 10px; padding: 12px 14px; color: #F0F2F5; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
 .ginfo h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .ginfo .m { color: #949AA3; font-size: 12px; overflow-wrap: anywhere; }
@@ -215,6 +216,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       <div class="tip" id="tip" hidden></div>
       <div class="gpage" id="gpage" hidden>
         <canvas id="gcanvas"></canvas>
+        <iframe class="gframe" id="gframe" title="Ablauf von logsentry in 3D" hidden></iframe>
         <div class="overlay-top">
           <button class="btn" id="gback" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
@@ -1128,6 +1130,22 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   function unitRows() { return countBy(anoms, function (a) { return a.unit; }, LV); }
   function asRows(list) { return list.map(function (r) { return [r[0], r[2]]; }); }
   function colRows(cols) { return cols.filter(function (c) { return sum(c[1]); }).map(function (c) { return [c[0], c[1].join(' / ')]; }).reverse(); }
+  // Vorschau des 3D-Ablaufs (docs/ablauf-3d.html): Plattformen, Leitungen und Stationen in dessen Koordinaten [x, z].
+  // Gezeichnet statt als Bild geladen, weil ein Bild von file:// die 34"-Textur für WebGL sperren würde.
+  var ABLAUF = {
+    zones: [[-42.5, -33.5, -5, 5], [-32, 27.2, -15.5, 21], [32.4, 53.4, -13.5, 17], [26, 44, -23.5, -15.6]],
+    lines: [[[-38, 0], [49, 0]], [[-38, 0], [-38, -11.5], [23, -11.5], [23, 0]], [[23, -2.8], [30, -2.8], [30, -19.5]], [[37, 0], [37, 11.5], [30, 11.5], [30, 2.8], [23, 2.8], [23, 11.5], [-38, 11.5], [-38, 0]],
+      [[-38, 0], [-38, -30], [49, -30], [49, -9], [44, -9], [44, 0]]],
+    dots: [[-38, 0, 'PC'], [-28, 0], [-19.5, 0], [-11, 0], [-2.5, 0, 'Waage'], [6, 0], [14, 0], [23, 0, 'Anschluss'], [6, -11.5], [37, 0, 'Dashboard'], [37, 11.5], [9, 11.5, 'Schleuse'], [-2.5, 11.5], [49, -9], [49, 0], [30, -19.5]]
+  };
+  function drawAblauf(x, X, Y, W, H, f) {
+    var s = Math.min(W / 108, H / 54), P = function (p) { return [X + W / 2 + (p[0] - 6 + p[1] * 0.25) * s, Y + H / 2 + (p[1] * 0.72 + 4.6 - p[0] * 0.16) * s]; };
+    var path = function (pts) { x.beginPath(); pts.forEach(function (p, i) { var q = P(p); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); };
+    x.lineJoin = 'round';
+    ABLAUF.zones.forEach(function (z) { path([[z[0], z[2]], [z[1], z[2]], [z[1], z[3]], [z[0], z[3]]]); x.closePath(); x.fillStyle = 'rgba(255,255,255,0.05)'; x.fill(); x.strokeStyle = HUD.border; x.lineWidth = Math.max(1, f / 14); x.stroke(); });
+    ABLAUF.lines.forEach(function (l) { path(l); x.strokeStyle = HUD.accent; x.lineWidth = Math.max(1.2, f / 9); x.stroke(); });
+    ABLAUF.dots.forEach(function (d) { var q = P(d); x.beginPath(); x.arc(q[0], q[1], s * 1.5, 0, Math.PI * 2); x.fillStyle = HUD.fg; x.fill(); if (d[2]) txt(x, d[2], q[0], q[1] - s * 2.4, f * 0.85, HUD.fg, 600, 'center'); });
+  }
   function graphChart(id) {
     var def = GRAPH_DEF[id], d = def.d;
     return { title: def.title, graph: true, sub: function () { return d.groups.length + ' Gruppen · ' + d.nodes.length + ' Knoten · ' + d.links.length + ' Kanten' + (d.sample ? ' · Beispiel' : ''); },
@@ -1141,6 +1159,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   }
   var CHART = {
     alles: graphChart('alles'), kg: graphChart('kg'), home: graphChart('home'),
+    ablauf: { title: 'Ablauf von logsentry', page: '../../docs/ablauf-3d.html', sub: function () { return '3D-Modell · vom Logeintrag bis zur Aktion'; }, draw: drawAblauf, rows: function () { return []; } },
     last: { title: 'CPU und Arbeitsspeicher', on: 'sys', sub: function () { return liveText() + ' · letzte 10 min'; },
       draw: function (x, X, Y, W, H, f) { drawLines(x, X, Y, W, H, f, [['CPU', HUD.accent, 0], ['RAM', HUD.ok, 1]], ' %', 0, 100); },
       rows: function () { var v = lastOf(HIST); return v ? [['CPU jetzt', fmtNum(v[0], 1) + ' %'], ['CPU Spitze', fmtNum(Math.max.apply(null, HIST.map(function (q) { return q[0]; })), 1) + ' %'], ['RAM jetzt', fmtNum(v[1], 1) + ' %']] : []; } },
@@ -2505,6 +2524,10 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   var apage = document.getElementById('apage'), echart = document.getElementById('echart'), alist = document.getElementById('alist');
   var pg = { kind: null };
   function openChart(id, from) { openPage(CHART[id].graph ? 'graph' : 'chart', id, from); }
+  // Diagramme mit eigener Seite (CHART.page) laufen im iframe; ohne src gibt er seinen WebGL-Kontext wieder frei
+  var gframe = document.getElementById('gframe');
+  function setFrame(src) { gframe.hidden = !src; if (src) gframe.src = src; else gframe.removeAttribute('src'); }
+  window.addEventListener('message', function (e) { if (e.source === gframe.contentWindow && e.data === 'werkbank-zurueck') goBack(); });
   function openPage(kind, arg, from) {
     pg = { kind: kind, id: arg, from: from, d: kind === 'graph' ? GRAPH_DEF[arg].d : null, yaw: 0.6, pitch: 0.35, zoom: 1, hover: -1, sel: -1, group: -1,
       filter: 'ALLE', drag: null, P: [], hits: [], phase: 0,
@@ -2515,6 +2538,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     var isList = kind === 'router' || kind === 'devices';
     if (isList) pg.sel = null;
     gcv.hidden = kind === 'anom' || kind === 'charts' || isList; cpage.hidden = kind !== 'charts'; ginfo.hidden = kind === 'charts';
+    var own = kind === 'chart' && CHART[arg].page; setFrame(own); if (own) gcv.hidden = ginfo.hidden = true;
     document.getElementById('gbackText').textContent = from === 'charts' ? 'Alle Graphen' : 'Werkbank'; apage.hidden = kind !== 'anom'; lpage.hidden = !isList;
     setNav(kind);
     document.getElementById('gcrumb').textContent = 'Schreibtisch › ' + (kind === 'router' ? 'Wand › Router › Ereignisse' : kind === 'devices' ? 'Router › Geräte im Netzwerk' : kind === 'charts' ? 'Graphen' : kind === 'graph' || kind === 'chart' ? 'Graphen › ' + CHART[arg].title : kind === 'globe' ? '27" oben › Verbindungen' : '27" hochkant › Anomalien');
@@ -2524,7 +2548,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     showInfo(); drawPage();
     document.getElementById('gback').focus();
   }
-  function closePage() { gpage.hidden = true; pg = { kind: null }; setNav(null); texMain.repaint(); requestRender(); }
+  function closePage() { setFrame(null); gpage.hidden = true; pg = { kind: null }; setNav(null); texMain.repaint(); requestRender(); }
   function goBack() {
     if (window.WERKBANK_ONLY) { if (pg.group >= 0) openGroup(-1); return; }
     if (pg.from === 'charts') openPage('charts'); else closePage();
@@ -2607,7 +2631,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       document.getElementById('emeta').textContent = (LIVE.on ? 'live vom Daemon · z = ' + fmtNum(LIVE.z, 2) + ' · ' + LIVE.events + ' Ereignisse im 60-s-Fenster' : 'Beispielwerte') + ' · letzte 5 min';
       return;
     }
-    if (pg.kind === 'router' || pg.kind === 'devices') return;  // reine Listen, kein Canvas
+    if (pg.kind === 'router' || pg.kind === 'devices' || !gframe.hidden) return;  // reine Listen oder eigene Seite, kein Canvas
     var c = sizeCanvas(gcv), x = c.x, cx = (c.w - c.side) / 2, cy = c.h / 2, size = Math.min(c.w - c.side, c.h);
     x.fillStyle = '#03060A'; x.fillRect(0, 0, c.w, c.h);
     if (pg.kind === 'globe') { drawGuiGlobe(x, { w: c.w - c.side - (c.side ? 12 : 0), h: c.h }); return; }

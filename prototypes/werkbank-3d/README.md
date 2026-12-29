@@ -61,6 +61,8 @@ Detailseite in der Werkbank (statt eigener Tabs), Esc führt zurück:
   ein einzelner füllt den Bildschirm; gespeichert im `localStorage`). Der Reiter
   zeigt alle Graphen und Diagramme als Kacheln, der Stern wählt die Favoriten.
   Ein neues Diagramm ist ein Eintrag im Katalog `CHART` in `index.html`.
+- **Ablauf von logsentry**: das 3D-Modell aus `docs/ablauf-3d.html`, als eigene
+  Seite eingebettet (`page` im Katalog). Die Datei läuft auch allein im Browser.
 - **Kern und Schale**: Wissensgraph und Home-Graph in einem. Die Brücken bildet
   `find_bridges` in `graphen.py` (gleicher Name, Quelldatei, Tagesprotokoll).
 - **Wissensgraph und Home-Übersicht**: Wie in der GUI zuerst nur die
