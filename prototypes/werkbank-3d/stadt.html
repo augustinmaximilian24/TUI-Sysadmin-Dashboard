@@ -247,6 +247,9 @@ let timer;$('#q').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{const s
 $('#theme').onclick=()=>{const v=night?'light':'dark';store(v);setTheme(v)}
 setTheme(hashTheme()||store());readTheme();new MutationObserver(readTheme).observe(root,{attributes:true,attributeFilter:['data-theme']});sysDark.addEventListener('change',readTheme);addEventListener('hashchange',()=>setTheme(hashTheme()))
 addEventListener('resize',()=>dirty=true)
+// Die Werkbank meldet einen neuen Stand: neu laden, sobald nichts ausgewählt ist und eine Minute niemand etwas bewegt hat
+let neu=false;addEventListener('message',e=>{if(innen&&e.source===parent&&e.data==='werkbank-neu')neu=true})
+setInterval(()=>{if(neu&&sel<0&&performance.now()-touched>6e4)location.reload()},5000)
 for(const e of['pointermove','pointerdown','wheel','keydown','input'])addEventListener(e,()=>touched=performance.now(),{capture:true,passive:true})
 function frame(now){if(fly)step(now);else if(sel<0&&!pts.size&&now-touched>IDLE&&away())goTo(0)
  if(dirtyHover&&mouse&&!fly&&!pts.size){const h=pick(...mouse);if(h!==hot){hot=h;dirty=true}const t=$('#tip');t.hidden=h<0;if(h>=0){t.replaceChildren(el('strong',{textContent:name(h)}),' '+fmt(size[h]),el('small',{textContent:path(h)}));t.style.left=Math.max(8,Math.min(mouse[0]+16,vw-t.offsetWidth-8))+'px';t.style.top=Math.min(mouse[1]+18,vh-t.offsetHeight-8)+'px'}}

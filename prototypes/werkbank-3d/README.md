@@ -79,6 +79,10 @@ Detailseite in der Werkbank (statt eigener Tabs), Esc führt zurück:
   fächert ihre Knoten auf, Klick auf einen Knoten zeigt seine Nachbarn. Die
   `graph.json` von graphify und homegraph liest `werkbank.py` beim Start und
   spielt sie nur zur Laufzeit ein; sie liegen nie im Repo.
+- Änderungen an den Graph-Dateien, der Festplatten-Stadt und der 3D-Seite übernimmt
+  die laufende Werkbank ohne Neustart (`files_bridge` prüft alle 5 s die
+  Änderungszeiten). Eine geöffnete 3D-Seite lädt sich neu, sobald nichts
+  ausgewählt ist und eine Minute niemand etwas bewegt hat.
 - Das Motiv des Mauspads liest `werkbank.py` aus
   `~/.local/share/logsentry/werkbank-mauspad.jpg` (Seitenverhältnis 9:4). Es ist
   lizenzgeschützt und liegt nie im Repo; ohne Datei erscheint eine eigene Karte.

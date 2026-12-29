@@ -808,6 +808,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     } else if (m.t === 'sys') { applySys(m.s);
     } else if (m.t === 'net') { applyNet(m.d);
     } else if (m.t === 'fritz') { applyFritz(m.d);
+    } else if (m.t === 'files') { applyFiles(m.d);
     } else if (m.t === 'offline') { LIVE.on = false; setPill('Daemon getrennt', false); }
   };
   // Browser ohne Daemon: Entropie als langsamer Zufallslauf um 1,85 bit
@@ -904,13 +905,14 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   var GRAPHS = window.WERKBANK_GRAPHS || {};
   var GRAPH_DEF = {
     kg: { title: 'Wissensgraph', src: 'graphify · ~/.claude/activity-log/graphify-out/graph.json',
-      d: GRAPHS.kg || sampleGraph(['logsentry', 'Hardware', 'Netzwerk', 'Audio', 'Spiele', 'Heimserver'], 70) },
+      sample: [['logsentry', 'Hardware', 'Netzwerk', 'Audio', 'Spiele', 'Heimserver'], 70] },
     home: { title: 'Home-Übersicht', src: 'homegraph · ~/.local/share/homegraph/graph.json',
-      d: GRAPHS.home || sampleGraph(['~', 'Projekte', '.config', '.local', 'Dokumente', 'Downloads', 'Bilder'], 110) }
+      sample: [['~', 'Projekte', '.config', '.local', 'Dokumente', 'Downloads', 'Bilder'], 110] },
+    alles: { title: 'Kern und Schale', src: 'graphify und homegraph, verbunden über gemeinsame Notizen und Dateien' }
   };
   // Kern und Schale: beide Graphen in einem. Wissen = Kern, Home = Schale; GRAPHS.bridges = [[kg-Knoten, home-Knoten]]
   // liefert werkbank.py. Kleine Systemordner werden zusammengefasst, sonst wird die Schale unübersichtlich.
-  GRAPH_DEF.alles = { title: 'Kern und Schale', src: 'graphify und homegraph, verbunden über gemeinsame Notizen und Dateien', d: (function () {
+  function mergeGraphs() {
     var k = GRAPH_DEF.kg.d, m = GRAPH_DEF.home.d, groups = k.groups.slice(), core = k.groups.length, map = {}, off = k.nodes.length;
     var area = m.groups.map(function (n) {
       var name = /memory$/.test(n) ? 'Claude-Gedächtnis' : /activity-log$/.test(n) ? 'Activity-Log' : n === '.remember' ? 'Remember' : /^~ /.test(n) ? 'Eigene Dateien' : /^[.~]/.test(n) ? 'System & Autostart' : n;
@@ -921,7 +923,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     return { groups: groups, core: core, bridges: br.length, sample: k.sample || m.sample,
       nodes: k.nodes.concat(m.nodes.map(function (n) { return [n[0], area[n[1]]]; })),
       links: k.links.concat(m.links.map(function (l) { return [l[0] + off, l[1] + off, l[2]]; }), br.map(function (b) { return [b[0], b[1] + off, 1]; })) };
-  })() };
+  }
   // Farben wie die GUI (gui/src/knowledge_graph/holo.rs): Gruppen in Cyan/Türkis/Blau, Kanten grün (sicher) / orange (vermutet)
   function holoColor(g, a) { return 'hsla(' + Math.round((0.47 + 0.17 * ((g * 0.618034) % 1)) * 360) + ',84%,69%,' + (a == null ? 1 : a) + ')'; }
   function gcol(d, g, a) { return d.core && g < d.core ? 'hsla(' + (145 + (g * 17) % 22) + ',62%,68%,' + (a == null ? 1 : a) + ')' : holoColor(g, a); }
@@ -930,7 +932,14 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   // Wie die GUI: jede Gruppe ist zuerst ein großer Überpunkt, Kanten zwischen Gruppen sind zusammengefasst;
   // erst ein Klick fächert eine Gruppe in ihre Knoten auf.
   // ponytail: feste Kugel-Anordnung statt Force-Layout wie layout.rs; reicht für den Prototyp.
-  Object.keys(GRAPH_DEF).forEach(function (id) {
+  // Setzt alle Graphen neu auf: beim Start und wenn werkbank.py geänderte Dateien meldet
+  function setGraphs(g) {
+    GRAPHS = g;
+    ['kg', 'home'].forEach(function (id) { var s = GRAPH_DEF[id].sample; GRAPH_DEF[id].d = g[id] || sampleGraph(s[0], s[1]); });
+    GRAPH_DEF.alles.d = mergeGraphs();
+    Object.keys(GRAPH_DEF).forEach(deriveGraph);
+  }
+  function deriveGraph(id) {
     var d = GRAPH_DEF[id].d;
     d.members = d.groups.map(function () { return []; });
     d.nodes.forEach(function (n, i) { d.members[n[1]].push(i); });
@@ -959,7 +968,8 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     d.gedges = Object.keys(agg).map(function (k) { return agg[k]; });
     d.maxMembers = Math.max.apply(null, d.members.map(function (m) { return m.length; }).concat([1]));
     d.maxShared = Math.max.apply(null, d.gedges.map(function (e) { return e[2]; }).concat([1]));
-  });
+  }
+  setGraphs(GRAPHS);
   function project(points, yaw, pitch, cx, cy, scale) {
     var ca = Math.cos(yaw), sa = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     return points.map(function (p) {
@@ -1143,10 +1153,10 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     ABLAUF.dots.forEach(function (d) { var q = P(d); x.beginPath(); x.arc(q[0], q[1], s * 1.5, 0, Math.PI * 2); x.fillStyle = HUD.fg; x.fill(); if (d[2]) txt(x, d[2], q[0], q[1] - s * 2.4, f * 0.85, HUD.fg, 600, 'center'); });
   }
   function graphChart(id) {
-    var def = GRAPH_DEF[id], d = def.d;
-    return { title: def.title, graph: true, sub: function () { return d.groups.length + ' Gruppen · ' + d.nodes.length + ' Knoten · ' + d.links.length + ' Kanten' + (d.sample ? ' · Beispiel' : ''); },
+    var def = GRAPH_DEF[id];
+    return { title: def.title, graph: true, sub: function () { var d = def.d; return d.groups.length + ' Gruppen · ' + d.nodes.length + ' Knoten · ' + d.links.length + ' Kanten' + (d.sample ? ' · Beispiel' : ''); },
       draw: function (x, X, Y, W, H, f) {
-        var s = Math.min(W * 0.72, H * 0.78) * 0.5, cy = Y + H / 2 - f * 0.4;
+        var d = def.d, s = Math.min(W * 0.72, H * 0.78) * 0.5, cy = Y + H / 2 - f * 0.4;
         x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip();
         if (d.core) { x.strokeStyle = 'rgba(125,200,220,0.22)'; x.lineWidth = Math.max(1, f / 14); x.beginPath(); x.arc(X + W / 2, cy, s * 1.2, 0, Math.PI * 2); x.stroke(); }
         drawHubs(x, d, project(d.gpos, 0.6, 0.35, X + W / 2, cy, s), { focus: -1, r: Math.min(W, H) * (d.core ? 0.045 : 0.06), lw: f / 14, font: f > 16 ? f * (d.groups.length > 10 ? 0.75 : 0.95) : 0 });
@@ -1172,7 +1182,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   var CHART = {
     alles: graphChart('alles'), kg: graphChart('kg'), home: graphChart('home'),
     ablauf: { title: 'Ablauf von logsentry', page: '../../docs/ablauf-3d.html', sub: function () { return '3D-Modell · vom Logeintrag bis zur Aktion'; }, draw: drawAblauf, rows: function () { return []; } },
-    stadt: { title: 'Festplatten-Stadt', page: STADT && STADT.url + '#theme=dark', sub: function () { return '3D-Modell · ' + stadtGb(STADT.used) + ' in ' + STADT.dirs.toLocaleString('de') + ' Ordnern · Stand ' + STADT.date; }, draw: drawStadt, rows: function () { return []; } },
+    stadt: { title: 'Festplatten-Stadt', get page() { return STADT.url + '#theme=dark'; }, sub: function () { return '3D-Modell · ' + stadtGb(STADT.used) + ' in ' + STADT.dirs.toLocaleString('de') + ' Ordnern · Stand ' + STADT.date; }, draw: drawStadt, rows: function () { return []; } },
     last: { title: 'CPU und Arbeitsspeicher', on: 'sys', sub: function () { return liveText() + ' · letzte 10 min'; },
       draw: function (x, X, Y, W, H, f) { drawLines(x, X, Y, W, H, f, [['CPU', HUD.accent, 0], ['RAM', HUD.ok, 1]], ' %', 0, 100); },
       rows: function () { var v = lastOf(HIST); return v ? [['CPU jetzt', fmtNum(v[0], 1) + ' %'], ['CPU Spitze', fmtNum(Math.max.apply(null, HIST.map(function (q) { return q[0]; })), 1) + ' %'], ['RAM jetzt', fmtNum(v[1], 1) + ' %']] : []; } },
@@ -1197,21 +1207,35 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       rows: function () { return colRows(routerCols()); }, note: 'Rot Probleme, cyan übrige Ereignisse. Die Box merkt sich nur begrenzt viele Meldungen, ältere Tage können deshalb fehlen.' }
   };
 
+  var stadtChart = CHART.stadt;
   if (!STADT) delete CHART.stadt;
   // Kern und Schale: gibt es die ausführliche 3D-Seite (~/wissensgraph-3d, nur lokal), ersetzt sie die einfache Darstellung
-  var KERN = window.WERKBANK_KERN;
-  if (KERN) (function () {
-    var im = new Image(), flat = CHART.alles.draw;
-    CHART.alles = { title: 'Kern und Schale', page: KERN.url, rows: function () { return []; },
+  var KERN = null, kernImg = new Image(), kernFlat = CHART.alles.draw;
+  kernImg.onload = function () { texMain.repaint(); requestRender(); if (pg.kind === 'charts') drawPage(); };
+  function setKern(k) {
+    KERN = k;
+    if (k.img && kernImg.src !== k.img) kernImg.src = k.img;  // Data-URI: ein Bild von file:// würde die 34"-Textur für WebGL sperren
+    CHART.alles = { title: 'Kern und Schale', page: k.url, rows: function () { return []; },
       sub: function () { return '3D-Modell · ' + KERN.groups + ' Gruppen · ' + KERN.nodes + ' Knoten · ' + KERN.links + ' Kanten'; },
       draw: function (x, X, Y, W, H, f) {
-        if (!im.naturalWidth) return flat(x, X, Y, W, H, f);
+        var im = kernImg; if (!im.naturalWidth) return kernFlat(x, X, Y, W, H, f);
         var s = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
         x.save(); x.beginPath(); x.roundRect(X + (W - w) / 2, Y + (H - h) / 2, w, h, f / 2); x.clip(); x.drawImage(im, X + (W - w) / 2, Y + (H - h) / 2, w, h); x.restore();
       } };
-    im.onload = function () { texMain.repaint(); requestRender(); if (pg.kind === 'charts') drawPage(); };
-    if (KERN.img) im.src = KERN.img;  // Data-URI: ein Bild von file:// würde die 34"-Textur für WebGL sperren
-  })();
+  }
+  if (window.WERKBANK_KERN) setKern(window.WERKBANK_KERN);
+  // werkbank.py meldet geänderte Dateien: { graphs, stadt, kern }, jeweils nur falls neu. Verläufe, Favoriten und Ansicht bleiben.
+  function applyFiles(m) {
+    if (m.graphs) setGraphs(m.graphs);
+    if (m.stadt) { STADT = m.stadt; if (!CHART.stadt) CHART.stadt = stadtChart; }
+    if (m.kern) setKern(m.kern);
+    if (pg.kind === 'charts') { if (Object.keys(CHART).length !== Object.keys(tiles).length) renderCharts(); drawPage(); }
+    else if (!pg.kind) { texMain.repaint(); requestRender(); }
+    // Geöffneter Graph: nur die Übersicht tauschen, eine aufgeklappte Gruppe behält ihren Stand bis zum Zurückgehen
+    else if (pg.kind === 'graph' && pg.group < 0) { pg.d = GRAPH_DEF[pg.id].d; pg.hover = -1; drawPage(); showInfo(); }
+    // 3D-Seite im iframe: sie lädt sich selbst neu, sobald niemand sie bedient
+    else if (pg.kind === 'chart' && (pg.id === 'alles' && m.kern && m.kern.neu || pg.id === 'stadt' && m.stadt)) gframe.contentWindow.postMessage('werkbank-neu', '*');
+  }
 
   // Favoriten (höchstens zwei) erscheinen auf dem 34"; bleiben über einen Neustart gespeichert
   var FAV_MAX = 2, FAV = ['kg', 'home'];
