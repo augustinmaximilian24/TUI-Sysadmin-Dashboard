@@ -1159,7 +1159,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   }
   // Festplatten-Stadt (stadt.py): nur da, wenn werkbank.py eine gebaute Seite gefunden hat. Vorschau: ein Haus je Viertel.
   var STADT = window.WERKBANK_STADT, STADT_COL = ['#c47a5c', '#94809a', '#7690a3', '#d0ab66', '#8a9c74', '#c9968c'];
-  function gb(kb) { return fmtNum(kb / 1048576, 0) + ' GB'; }  // wie in der Stadt: 1 GB = 1024³ Byte
+  function stadtGb(kb) { return fmtNum(kb / 1048576, 0) + ' GB'; }  // wie in der Stadt: 1 GB = 1024³ Byte
   function drawStadt(x, X, Y, W, H, f) {
     var hs = STADT.hoods.slice(0, 12), n = 4, s = Math.min(W / 9, H / 7.4), ox = X + W / 2 + s * 0.5, oy = Y + H * 0.5;
     var P = function (a, b, h) { return [ox + (a - b) * s, oy + (a + b - n) * s * 0.5 - h]; };
@@ -1171,12 +1171,12 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       face([P(a2, b, 0), P(a2, b2, 0), P(a2, b2, t), P(a2, b, t)], c, 0.38);
       face([P(a, b, t), P(a2, b, t), P(a2, b2, t), P(a, b2, t)], c);
     });
-    hs.slice(0, 3).forEach(function (h, i) { txt(x, h[0] + ' · ' + gb(h[1]), X + W / 2, Y + H - f * (3.4 - i * 1.3), f * 0.95, HUD.fg, i ? 400 : 600, 'center'); });
+    hs.slice(0, 3).forEach(function (h, i) { txt(x, h[0] + ' · ' + stadtGb(h[1]), X + W / 2, Y + H - f * (3.4 - i * 1.3), f * 0.95, HUD.fg, i ? 400 : 600, 'center'); });
   }
   var CHART = {
     alles: graphChart('alles'), kg: graphChart('kg'), home: graphChart('home'),
     ablauf: { title: 'Ablauf von logsentry', page: '../../docs/ablauf-3d.html', sub: function () { return '3D-Modell · vom Logeintrag bis zur Aktion'; }, draw: drawAblauf, rows: function () { return []; } },
-    stadt: { title: 'Festplatten-Stadt', page: STADT && STADT.url + '#theme=dark', sub: function () { return '3D-Modell · ' + gb(STADT.used) + ' in ' + STADT.dirs.toLocaleString('de') + ' Ordnern · Stand ' + STADT.date; }, draw: drawStadt, rows: function () { return []; } },
+    stadt: { title: 'Festplatten-Stadt', page: STADT && STADT.url + '#theme=dark', sub: function () { return '3D-Modell · ' + stadtGb(STADT.used) + ' in ' + STADT.dirs.toLocaleString('de') + ' Ordnern · Stand ' + STADT.date; }, draw: drawStadt, rows: function () { return []; } },
     last: { title: 'CPU und Arbeitsspeicher', on: 'sys', sub: function () { return liveText() + ' · letzte 10 min'; },
       draw: function (x, X, Y, W, H, f) { drawLines(x, X, Y, W, H, f, [['CPU', HUD.accent, 0], ['RAM', HUD.ok, 1]], ' %', 0, 100); },
       rows: function () { var v = lastOf(HIST); return v ? [['CPU jetzt', fmtNum(v[0], 1) + ' %'], ['CPU Spitze', fmtNum(Math.max.apply(null, HIST.map(function (q) { return q[0]; })), 1) + ' %'], ['RAM jetzt', fmtNum(v[1], 1) + ' %']] : []; } },
