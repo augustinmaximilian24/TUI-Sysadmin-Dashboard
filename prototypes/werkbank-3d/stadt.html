@@ -258,6 +258,7 @@ load().then(()=>{
  $('#sum').textContent=`${fmt(META.used)} belegt, ${fmt(META.free)} frei. ${num(dirs[0]+1)} Ordner, ${num(files[0])} Dateien und Links. Stand ${META.date}.`
  $('#hoods').append(...hoods.map(i=>{const c=el('i');c.style.background=css(COL[hue[i]]);return el('button',{title:path(i),onclick:()=>select(i,true)},c,el('span',{textContent:META.theme[i]?.[0]||names[i]}),el('span',{textContent:fmt(size[i])}))}))
  Object.assign(cam,whole());window.city={cam,select,goTo,kids,path,get N(){return N},get used(){return used},get fly(){return fly},depth,size,W,D,X,Z,laid,par,isDir,place,layout,draw,pick,redraw(){dirty=true}}
+ draw() // vor der ersten Mausbewegung: pick() braucht die Kamerawerte, sonst bricht die Zeichenschleife ab und die Stadt bleibt leer
  $('#load').remove();requestAnimationFrame(frame)}).catch(e=>{$('#load').textContent='Fehler beim Laden: '+e.message;throw e})
 }
 </script></body></html>
