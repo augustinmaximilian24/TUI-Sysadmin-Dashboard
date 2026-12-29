@@ -80,11 +80,28 @@ def load_stadt():
         return None
 
 
+# Kern und Schale: ausführliche 3D-Seite aus Wissensgraph und Home-Graph, ebenfalls nur lokal.
+KERN = Path("~/wissensgraph-3d/index.html").expanduser()
+
+
+def load_kern():
+    """Adresse, Kennzahlen und Vorschaubild der 3D-Seite, oder None (dann zeigt die Seite ihre einfache Darstellung)."""
+    try:
+        info = json.loads(KERN.with_suffix(".json").read_text(encoding="utf-8"))
+        img = KERN.with_name("vorschau.jpg")
+        data = "data:image/jpeg;base64," + base64.b64encode(img.read_bytes()).decode() if img.is_file() else None
+        return {**info, "url": KERN.as_uri(), "img": data} if KERN.is_file() else None
+    except (OSError, ValueError) as e:
+        print(f"Kern und Schale (3D) nicht geladen: {e}", file=sys.stderr)
+        return None
+
+
 content = WebKit2.UserContentManager()
 content.add_script(WebKit2.UserScript.new(
     "window.WERKBANK_GRAPHS = " + json.dumps(load_all(), ensure_ascii=False) + ";"
     "window.WERKBANK_DECK = " + json.dumps(load_deck(), ensure_ascii=False) + ";"
     "window.WERKBANK_STADT = " + json.dumps(load_stadt(), ensure_ascii=False) + ";"
+    "window.WERKBANK_KERN = " + json.dumps(load_kern(), ensure_ascii=False) + ";"
     "window.WERKBANK_PAD = " + json.dumps(load_pad()) + ";",
     WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
 

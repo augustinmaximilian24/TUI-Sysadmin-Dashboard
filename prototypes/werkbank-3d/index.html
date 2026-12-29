@@ -145,10 +145,6 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
 .lrow { grid-template-columns: 82px 132px 72px 1fr; }
 .lrow.dev { grid-template-columns: 62px minmax(120px, 1fr) 120px 150px 50px; }
 .lrow .p { white-space: normal; }
-/* Einzelseite: nur ein Graph, ohne Werkbank drumherum (window.WERKBANK_ONLY) */
-.only .gpage { position: fixed; z-index: 50; }
-.only body { overflow: hidden; }
-.only .overlay-top, .only .ginfo button.star { display: none; }
 .cpage { position: absolute; inset: 0; padding: 68px 16px 16px; overflow: auto; color: #F0F2F5; }
 .chead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 14px; }
 .chead h2 { margin: 0; font-size: 22px; }
@@ -1202,6 +1198,20 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   };
 
   if (!STADT) delete CHART.stadt;
+  // Kern und Schale: gibt es die ausführliche 3D-Seite (~/wissensgraph-3d, nur lokal), ersetzt sie die einfache Darstellung
+  var KERN = window.WERKBANK_KERN;
+  if (KERN) (function () {
+    var im = new Image(), flat = CHART.alles.draw;
+    CHART.alles = { title: 'Kern und Schale', page: KERN.url, rows: function () { return []; },
+      sub: function () { return '3D-Modell · ' + KERN.groups + ' Gruppen · ' + KERN.nodes + ' Knoten · ' + KERN.links + ' Kanten'; },
+      draw: function (x, X, Y, W, H, f) {
+        if (!im.naturalWidth) return flat(x, X, Y, W, H, f);
+        var s = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
+        x.save(); x.beginPath(); x.roundRect(X + (W - w) / 2, Y + (H - h) / 2, w, h, f / 2); x.clip(); x.drawImage(im, X + (W - w) / 2, Y + (H - h) / 2, w, h); x.restore();
+      } };
+    im.onload = function () { texMain.repaint(); requestRender(); if (pg.kind === 'charts') drawPage(); };
+    if (KERN.img) im.src = KERN.img;  // Data-URI: ein Bild von file:// würde die 34"-Textur für WebGL sperren
+  })();
 
   // Favoriten (höchstens zwei) erscheinen auf dem 34"; bleiben über einen Neustart gespeichert
   var FAV_MAX = 2, FAV = ['kg', 'home'];
@@ -2569,7 +2579,6 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   }
   function closePage() { setFrame(null); gpage.hidden = true; pg = { kind: null }; setNav(null); texMain.repaint(); requestRender(); }
   function goBack() {
-    if (window.WERKBANK_ONLY) { if (pg.group >= 0) openGroup(-1); return; }
     if (pg.from === 'charts') openPage('charts'); else closePage();
   }
   // Tabs oben rechts als Schnellzugriff auf dieselben Seiten wie die Bildschirme
@@ -2962,8 +2971,6 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     if (animateFans || moving) requestRender();
   }
   requestRender();
-  // Eigene Seite für einen einzelnen Graphen, z. B. 'alles' (genutzt von ~/wissensgraph-3d/build.py)
-  if (window.WERKBANK_ONLY) { animateFans = false; document.documentElement.classList.add('only'); openPage('graph', window.WERKBANK_ONLY); }
 })();
 </script>
 </body>

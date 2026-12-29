@@ -70,7 +70,9 @@ Detailseite in der Werkbank (statt eigener Tabs), Esc führt zurück:
   `~/.local/share/logsentry/festplatten-stadt.html`. Sie enthält alle Dateinamen
   und liegt nie im Repo; ohne sie fehlt die Kachel. Eigene Viertelnamen stehen
   in `festplatten-stadt-viertel.json` daneben.
-- **Kern und Schale**: Wissensgraph und Home-Graph in einem. Die Brücken bildet
+- **Kern und Schale**: Wissensgraph und Home-Graph in einem. Liegt unter
+  `~/wissensgraph-3d/` eine gebaute 3D-Seite (nur lokal), öffnet sich diese;
+  sonst erscheint die einfache Darstellung der Werkbank. Deren Brücken bildet
   `find_bridges` in `graphen.py` (gleicher Name, Quelldatei, Tagesprotokoll).
 - **Wissensgraph und Home-Übersicht**: Wie in der GUI zuerst nur die
   Gruppen als große Punkte mit zusammengefassten Kanten; Klick auf eine Gruppe
