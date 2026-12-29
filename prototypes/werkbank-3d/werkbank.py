@@ -21,7 +21,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import Gdk, GLib, Gtk, WebKit2  # noqa: E402
 
-from graphen import load_all  # noqa: E402
+from graphen import GRAPHS, load_all  # noqa: E402
 
 # Muss zur StartupWMClass der .desktop-Datei passen, damit die Taskleiste das Fenster dem Starter zuordnet.
 GLib.set_prgname("logsentry-werkbank")
@@ -96,6 +96,18 @@ def load_kern():
         return None
 
 
+def file_stamps():
+    """Änderungszeiten der Graph-Dateien, 0 = fehlt."""
+    def stamp(p):
+        try:
+            return Path(p).expanduser().stat().st_mtime_ns
+        except OSError:
+            return 0
+    return {"graphs": [stamp(p) for p in GRAPHS.values()], "stadt": [stamp(STADT.with_suffix(".json"))],
+            "seite": [stamp(KERN)], "kern": [stamp(KERN.with_suffix(".json")), stamp(KERN), stamp(KERN.with_name("vorschau.jpg"))]}
+
+
+stamps_at_start = file_stamps()  # vor dem Einlesen, damit keine Änderung dazwischen verloren geht
 content = WebKit2.UserContentManager()
 content.add_script(WebKit2.UserScript.new(
     "window.WERKBANK_GRAPHS = " + json.dumps(load_all(), ensure_ascii=False) + ";"
@@ -353,12 +365,41 @@ def fritz_bridge():
         time.sleep(FRITZ_INTERVAL)
 
 
+FILES_EVERY = 5  # Sekunden zwischen zwei Blicken auf die Änderungszeiten
+
+
+def files_bridge(seen):
+    """Meldet geänderte Graph-Dateien an die Seite, damit sie ohne Neustart aktuell bleibt."""
+    before = seen
+    while True:
+        time.sleep(FILES_EVERY)
+        now = file_stamps()
+        # Erst übernehmen, wenn zwei Blicke hintereinander gleich sind: dann schreibt gerade niemand mehr
+        changed = [k for k in now if now[k] != seen[k] and now[k] == before[k]]
+        before = now
+        msg = {}
+        if "graphs" in changed:
+            graphs = load_all()
+            if len(graphs) > len(GRAPHS):  # beide Graphen und die Brücken; sonst beim nächsten Blick noch einmal
+                msg["graphs"] = graphs
+                seen = {**seen, "graphs": now["graphs"]}
+        if "stadt" in changed and (stadt := load_stadt()):
+            msg["stadt"] = stadt
+            seen = {**seen, "stadt": now["stadt"]}
+        if "kern" in changed and (kern := load_kern()):
+            msg["kern"] = {**kern, "neu": now["seite"] != seen["seite"]}  # neu = die 3D-Seite selbst, nicht nur das Bild
+            seen = {**seen, "kern": now["kern"], "seite": now["seite"]}
+        if msg:
+            push({"t": "files", "d": msg})
+
+
 def on_load(_view, event):
     if event == WebKit2.LoadEvent.FINISHED and not getattr(on_load, "started", False):
         on_load.started = True
         threading.Thread(target=daemon_bridge, daemon=True).start()
         threading.Thread(target=netmap_bridge, daemon=True).start()
         threading.Thread(target=fritz_bridge, daemon=True).start()
+        threading.Thread(target=files_bridge, args=(stamps_at_start,), daemon=True).start()
 
 
 settings = WebKit2.Settings(
