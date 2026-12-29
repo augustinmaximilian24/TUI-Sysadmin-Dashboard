@@ -106,6 +106,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
 /* Interaktive Graph-Seite: immer dunkel wie der Wissensgraph-Tab der GUI */
 .gpage { position: absolute; inset: 0; background: #03060A; z-index: 5; color-scheme: dark; }
 .gpage canvas { cursor: grab; }
+.gframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #09090A; }
 .ginfo { position: absolute; right: 12px; top: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; background: rgba(6,24,34,0.88); border: 1px solid #28292E; border-radius: 10px; padding: 12px 14px; color: #F0F2F5; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
 .ginfo h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .ginfo .m { color: #949AA3; font-size: 12px; overflow-wrap: anywhere; }
@@ -144,6 +145,27 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
 .lrow { grid-template-columns: 82px 132px 72px 1fr; }
 .lrow.dev { grid-template-columns: 62px minmax(120px, 1fr) 120px 150px 50px; }
 .lrow .p { white-space: normal; }
+.cpage { position: absolute; inset: 0; padding: 68px 16px 16px; overflow: auto; color: #F0F2F5; }
+.chead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 14px; }
+.chead h2 { margin: 0; font-size: 22px; }
+.chead p { margin: 0; color: #A5ABB4; }
+.chead p.full { color: #FFC24D; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.tile { position: relative; background: #101215; border: 1px solid #28292E; border-radius: 12px; overflow: hidden; }
+.tile:hover { border-color: #4A5058; }
+.tile.fav { border-color: #FFC24D; }
+.tile .open { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; padding: 12px 14px 14px; }
+.tile .open:focus-visible { outline: 2px solid #3DDCFF; outline-offset: -3px; border-radius: 12px; }
+.tile b { display: block; font-size: 16px; padding-right: 44px; }
+.tile .m { display: block; color: #A5ABB4; font-size: 13px; min-height: 1.4em; padding-right: 44px; }
+.tile canvas { display: block; width: 100%; height: 190px; margin-top: 8px; cursor: pointer; touch-action: auto; }
+.star { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; color: #A5ABB4; }
+.tile .star { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border-radius: 8px; }
+.star svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; flex: none; }
+.star:hover, .star[aria-pressed="true"] { color: #FFC24D; }
+.star[aria-pressed="true"] svg { fill: currentColor; }
+.star:focus-visible { outline: 2px solid #3DDCFF; outline-offset: -2px; }
+.ginfo button.star { display: flex; justify-content: flex-start; min-height: 36px; font-size: 13px; }
 @media (max-width: 700px) { .arow { grid-template-columns: 54px 1fr 40px; } .arow .t, .arow .p { display: none; } }
 @media (max-width: 700px) { .hint { display: none; } .ginfo { top: auto; bottom: 12px; max-height: 40%; } }
 </style>
@@ -190,10 +212,11 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       <div class="tip" id="tip" hidden></div>
       <div class="gpage" id="gpage" hidden>
         <canvas id="gcanvas"></canvas>
+        <iframe class="gframe" id="gframe" title="Diagramm" hidden></iframe>
         <div class="overlay-top">
           <button class="btn" id="gback" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
-            Werkbank
+            <span id="gbackText">Werkbank</span>
           </button>
           <div class="crumb" id="gcrumb"></div>
         </div>
@@ -202,6 +225,10 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
           <canvas id="echart"></canvas>
           <div class="afilter" id="afilter" role="group" aria-label="Nach Stufe filtern"></div>
           <div class="alist" id="alist"></div>
+        </div>
+        <div class="cpage" id="cpage" hidden>
+          <div class="chead"><h2>Alle Graphen</h2><p id="cstate" aria-live="polite"></p></div>
+          <div class="cgrid" id="cgrid"></div>
         </div>
         <div class="apage" id="lpage" hidden>
           <div class="afilter" id="lfilter" role="group" aria-label="Filtern"></div>
@@ -255,7 +282,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   };
   var ORDER = ['cpu', 'gpu', 'ram', 'nvme', 'board', 'fans', 'psu'];
   var MONS = {
-    main: { name: '34" Curved', role: 'Hauptmonitor, unten mittig', shows: [['Links', 'Wissensgraph'], ['Rechts', 'Home-Übersicht'], ['Klick auf einen Graphen', 'öffnet ihn mit seinen Gruppen']] },
+    main: { name: '34" Curved', role: 'Hauptmonitor, unten mittig', shows: [] },
     top: { name: '27" oben', role: 'mittig über dem Hauptmonitor, mit Monitorlampe', shows: [['Inhalt', 'Weltkugel mit Verbindungen'], ['Aktiv', '6 Verbindungen (Beispielwerte)'], ['Klick auf den Bildschirm', 'Weltkugel mit Details']] },
     portrait: { name: '27" hochkant', role: 'rechts neben beiden', shows: [['Inhalt', 'Entropie live, letzte 2 min'], ['Darunter', 'Anzahl CRIT, WARN und INFO'], ['Klick auf den Bildschirm', 'alle Anomalien']] }
   };
@@ -316,7 +343,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       var c = el('section', 'card');
       c.appendChild(el('h2', null, 'Dein Arbeitsplatz'));
       var l = el('div', 'list');
-      [['PC (rechts auf dem Tisch)', 'läuft · ' + (typeof pcTemp === 'string' ? pcTemp : '50,4 °C')], ['34" Curved, unten mittig', 'Wissensgraph & Home'], ['27" darüber', 'Weltkugel'], ['27" hochkant rechts', 'Entropie & Anomalien'], ['Tastatur & Maus', 'Razer (openrazer)'], ['Tastenfeld', 'über OpenDeck'], ['Router an der Wand', 'Ereignisse & Geräte']].forEach(function (r) {
+      [['PC (rechts auf dem Tisch)', 'läuft · ' + (typeof pcTemp === 'string' ? pcTemp : '50,4 °C')], ['34" Curved, unten mittig', (FAV || []).map(function (id) { return CHART[id].title; }).join(' & ') || 'keine Favoriten'], ['27" darüber', 'Weltkugel'], ['27" hochkant rechts', 'Entropie & Anomalien'], ['Tastatur & Maus', 'Razer (openrazer)'], ['Tastenfeld', 'über OpenDeck'], ['Router an der Wand', 'Ereignisse & Geräte']].forEach(function (r) {
         var d = el('div'); d.appendChild(el('span', null, r[0])); d.appendChild(el('span', null, r[1])); l.appendChild(d);
       });
       c.appendChild(l);
@@ -338,10 +365,10 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       var mc = el('section', 'card');
       var mh = el('div'); mh.appendChild(el('div', 'eyebrow', 'Monitor')); mh.appendChild(el('h2', null, mo.name)); mh.appendChild(el('div', 'model', mo.role)); mc.appendChild(mh);
       var mr = el('div', 'rows');
-      mo.shows.forEach(function (r) { var row = el('div', 'row'); row.appendChild(el('span', 'k', r[0])); row.appendChild(el('span', 'v', r[1])); mr.appendChild(row); });
+      (currentMon === 'main' ? favRows() : mo.shows).forEach(function (r) { var row = el('div', 'row'); row.appendChild(el('span', 'k', r[0])); row.appendChild(el('span', 'v', r[1])); mr.appendChild(row); });
       mc.appendChild(mr);
-      var op = el('button', 'btn primary', currentMon === 'main' ? 'Wissensgraph öffnen' : currentMon === 'top' ? 'Weltkugel öffnen' : 'Alle Anomalien');
-      op.type = 'button'; op.addEventListener('click', function () { if (currentMon === 'main') openPage('graph', 'kg'); else openPage(currentMon === 'top' ? 'globe' : 'anom'); });
+      var op = el('button', 'btn primary', currentMon === 'main' ? 'Alle Graphen' : currentMon === 'top' ? 'Weltkugel öffnen' : 'Alle Anomalien');
+      op.type = 'button'; op.addEventListener('click', function () { if (currentMon === 'main') openPage('charts'); else openPage(currentMon === 'top' ? 'globe' : 'anom'); });
       mc.appendChild(op);
       panel.appendChild(mc);
       return;
@@ -763,6 +790,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   function liveChanged() {
     if (texPortrait) { texPortrait.repaint(); requestRender(); }
     liveListeners.forEach(function (f) { f(); });
+    chartData('live');
   }
   function anomsChanged() { liveChanged(); anomListeners.forEach(function (f) { f(); }); }
   var pill = document.getElementById('pill');
@@ -835,6 +863,9 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     var tctl = temp(s, 'k10temp Tctl'), g = s.gpu || {}, vram = g.vram || [], disk = s.disks['/'], gpuEdge = temp(s, 'amdgpu edge');
     var load = s.load.map(function (v) { return fmtNum(v, 2); }).join(' / ');
     pcTemp = degC(tctl);
+    if (!applySys.on) { applySys.on = true; HIST.length = 0; }  // Beispielwerte verwerfen
+    HIST.push([s.cpu, s.mem[2], tctl, gpuEdge, temp(s, 'nvme Composite')]); if (HIST.length > HIST_MAX) HIST.shift();
+    DISKS = s.disks; chartData('sys');
     setKpi(0, fmtNum(s.cpu, 0) + ' %', 'Load ' + fmtNum(s.load[0], 2));
     setKpi(1, pcTemp, 'Ryzen 5 7600X · Tctl');
     setKpi(2, degC(gpuEdge), 'RX 9070 XT' + (g.busy != null ? ' · ' + fmtNum(g.busy, 0) + ' % Last' : ''));
@@ -877,8 +908,23 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     home: { title: 'Home-Übersicht', src: 'homegraph · ~/.local/share/homegraph/graph.json',
       d: GRAPHS.home || sampleGraph(['~', 'Projekte', '.config', '.local', 'Dokumente', 'Downloads', 'Bilder'], 110) }
   };
+  // Kern und Schale: beide Graphen in einem. Wissen = Kern, Home = Schale; GRAPHS.bridges = [[kg-Knoten, home-Knoten]]
+  // liefert werkbank.py. Kleine Systemordner werden zusammengefasst, sonst wird die Schale unübersichtlich.
+  GRAPH_DEF.alles = { title: 'Kern und Schale', src: 'graphify und homegraph, verbunden über gemeinsame Notizen und Dateien', d: (function () {
+    var k = GRAPH_DEF.kg.d, m = GRAPH_DEF.home.d, groups = k.groups.slice(), core = k.groups.length, map = {}, off = k.nodes.length;
+    var area = m.groups.map(function (n) {
+      var name = /memory$/.test(n) ? 'Claude-Gedächtnis' : /activity-log$/.test(n) ? 'Activity-Log' : n === '.remember' ? 'Remember' : /^~ /.test(n) ? 'Eigene Dateien' : /^[.~]/.test(n) ? 'System & Autostart' : n;
+      if (map[name] == null) { map[name] = groups.length; groups.push(name); }
+      return map[name];
+    });
+    var br = GRAPHS.bridges || (k.sample ? k.nodes.slice(0, 30).map(function (n, i) { return [i, i * 3]; }) : []);
+    return { groups: groups, core: core, bridges: br.length, sample: k.sample || m.sample,
+      nodes: k.nodes.concat(m.nodes.map(function (n) { return [n[0], area[n[1]]]; })),
+      links: k.links.concat(m.links.map(function (l) { return [l[0] + off, l[1] + off, l[2]]; }), br.map(function (b) { return [b[0], b[1] + off, 1]; })) };
+  })() };
   // Farben wie die GUI (gui/src/knowledge_graph/holo.rs): Gruppen in Cyan/Türkis/Blau, Kanten grün (sicher) / orange (vermutet)
   function holoColor(g, a) { return 'hsla(' + Math.round((0.47 + 0.17 * ((g * 0.618034) % 1)) * 360) + ',84%,69%,' + (a == null ? 1 : a) + ')'; }
+  function gcol(d, g, a) { return d.core && g < d.core ? 'hsla(' + (145 + (g * 17) % 22) + ',62%,68%,' + (a == null ? 1 : a) + ')' : holoColor(g, a); }
   function edgeColor(t, a) { function m(p, q) { return Math.round(p + (q - p) * t); } return 'rgba(' + m(255, 90) + ',' + m(176, 235) + ',' + m(64, 150) + ',' + a + ')'; }
   function fib(i, n) { var y = n < 2 ? 0 : 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), t = i * 2.39996; return [Math.cos(t) * r, y, Math.sin(t) * r]; }
   // Wie die GUI: jede Gruppe ist zuerst ein großer Überpunkt, Kanten zwischen Gruppen sind zusammengefasst;
@@ -893,6 +939,11 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     d.gpos = [];
     d.members.map(function (m, g) { return g; }).sort(function (a, b) { return d.members[b].length - d.members[a].length; })
       .forEach(function (g, k) { d.gpos[g] = fib(k, d.groups.length); });
+    if (d.core) {  // Kern innen, Schale außen; jede Seite für sich gleichmäßig verteilt
+      [[0, d.core, 0.46], [d.core, d.groups.length, 1.12]].forEach(function (s) {
+        for (var g = s[0]; g < s[1]; g++) d.gpos[g] = fib(g - s[0], s[1] - s[0]).map(function (v) { return v * s[2]; });
+      });
+    }
     d.lpos = [];
     d.members.forEach(function (m) {
       m.sort(function (a, b) { return d.adj[b].length - d.adj[a].length; });
@@ -918,6 +969,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       return [cx + x * scale * f, cy - y * scale * f, z, f];
     });
   }
+  function HUB_R(d) { return d.core ? 22 : 30; }
   function hubRadius(d, g, base, f) { return base * (0.4 + Math.sqrt(d.members[g].length / d.maxMembers)) * f; }
   function short(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   // Übersicht: Gruppen als große Punkte, Linienstärke = Zahl der Kanten zwischen zwei Gruppen
@@ -931,17 +983,21 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     var order = P.map(function (p, i) { return i; }).sort(function (a, b) { return P[b][2] - P[a][2]; });
     order.forEach(function (g) {
       var r = hubRadius(d, g, o.r, P[g][3]), dim = o.focus >= 0 && o.focus !== g;
-      x.save(); x.shadowColor = holoColor(g); x.shadowBlur = dim ? 0 : r * 0.8;
-      x.fillStyle = holoColor(g, dim ? 0.2 : 0.85); x.beginPath(); x.arc(P[g][0], P[g][1], r, 0, Math.PI * 2); x.fill(); x.restore();
+      x.save(); x.shadowColor = gcol(d, g); x.shadowBlur = dim ? 0 : r * 0.8;
+      x.fillStyle = gcol(d, g, dim ? 0.2 : 0.85); x.beginPath(); x.arc(P[g][0], P[g][1], r, 0, Math.PI * 2); x.fill(); x.restore();
       x.strokeStyle = o.focus === g ? '#FFFFFF' : 'rgba(255,255,255,0.35)'; x.lineWidth = Math.max(1, o.lw); x.stroke();
     });
     if (!o.font) return;
     x.textAlign = 'center';
-    order.forEach(function (g) {
+    var placed = [];
+    order.sort(function (a, b) { return d.members[b].length - d.members[a].length; }).forEach(function (g) {
       var r = hubRadius(d, g, o.r, P[g][3]), px = P[g][0], py = P[g][1] + r + o.font * 1.1;
       if (o.focus >= 0 && o.focus !== g) return;
       x.font = '600 ' + o.font + 'px ' + FONT;
-      var s = short(d.groups[g], 28) + ' · ' + d.members[g].length;
+      var s = short(d.groups[g].replace(/ \(.*/, ''), 28) + ' · ' + d.members[g].length, bw = x.measureText(s).width;
+      var box = [px - bw / 2 - 3, py - o.font, bw + 6, o.font * 1.3];
+      if (placed.some(function (q) { return box[0] < q[0] + q[2] && q[0] < box[0] + box[2] && box[1] < q[1] + q[3] && q[1] < box[1] + box[3]; })) return;
+      placed.push(box);
       x.fillStyle = 'rgba(0,0,0,0.8)'; x.fillText(s, px + 1, py + 1);
       x.fillStyle = 'rgba(220,245,250,0.97)'; x.fillText(s, px, py);
     });
@@ -961,7 +1017,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     var ids = d.members[g].slice().sort(function (a, b) { return P[b][2] - P[a][2]; });
     ids.forEach(function (i) {
       var r = o.r * (1 + Math.sqrt(d.adj[i].length) * 0.3) * P[i][3];
-      x.fillStyle = holoColor(g, hl && !hl[i] ? 0.15 : 1);
+      x.fillStyle = gcol(d, g, hl && !hl[i] ? 0.15 : 1);
       x.beginPath(); x.arc(P[i][0], P[i][1], r, 0, Math.PI * 2); x.fill();
       if (i === o.focus) { x.strokeStyle = '#FFFFFF'; x.lineWidth = 2; x.stroke(); x.lineWidth = o.lw; }
     });
@@ -981,30 +1037,217 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     x.textAlign = 'left';
   }
 
-  // 34" Curved: Wissensgraph und Home-Übersicht nebeneinander (CPU/GPU/RAM/SSD stehen schon in der Kopfzeile).
-  // Ein Klick auf eine Karte öffnet die interaktive Seite (MAIN_REGIONS, in Pixeln der Textur).
-  var MAIN_W = 2100, MAIN_H = 880, MAIN_REGIONS = { kg: [30, 30, 1005, 820], home: [1065, 30, 1005, 820] };
-  var texMain = canvasTex(MAIN_W, MAIN_H, function (x, w, h) {
-    x.fillStyle = HUD.bg; x.fillRect(0, 0, w, h);
-    Object.keys(MAIN_REGIONS).forEach(function (id) {
-      var R0 = MAIN_REGIONS[id], def = GRAPH_DEF[id], d = def.d, cx = R0[0], cy = R0[1], gw = R0[2], gh = R0[3];
-      hudCard(x, cx, cy, gw, gh);
-      txt(x, def.title, cx + 44, cy + 92, 72, HUD.fg, 700);
-      txt(x, d.groups.length + ' Gruppen · ' + d.nodes.length + ' Knoten · ' + d.links.length + ' Kanten' + (d.sample ? ' · Beispiel' : ''), cx + 44, cy + 148, 38, HUD.muted, 500);
-      var top = cy + 180, ah = gh - 270;
-      x.save(); x.beginPath(); x.rect(cx + 12, top, gw - 24, ah); x.clip();
-      drawHubs(x, d, project(d.gpos, 0.6, 0.35, cx + gw / 2, top + ah / 2 - 14, Math.min(gw - 220, ah - 90) * 0.5), { focus: -1, r: 44, lw: 2.4, font: d.groups.length > 10 ? 24 : 30 });
-      x.restore();
-      txt(x, 'Klicken zum Öffnen ›', cx + gw / 2, cy + gh - 38, 44, HUD.accent, 600, 'center');
-    });
-  });
-
   // 27" oben: Weltkugel. Daten wie der Netzwerk-Tab der GUI: werkbank.py startet `logsentry-gui --netzkarte-json`
   // und reicht dessen Zeilen herein (applyNet). Im Browser ohne Programm: Beispielwerte.
   var NET = { live: false, home: { code: 'DE', lat: 51.0, lon: 10.0 }, points: [], unresolved: 0, offline: false, error: null };
   [['Frankfurt, Germany', 50.1, 8.7, 'firefox'], ['Frankfurt, Germany', 50.1, 8.7, 'firefox'], ['Amsterdam, Netherlands', 52.4, 4.9, 'steam'],
     ['London, United Kingdom', 51.5, -0.1, 'discord'], ['Stockholm, Sweden', 59.3, 18.1, 'spotify'], ['Ashburn, United States', 39.0, -77.5, 'claude']]
     .forEach(function (c, i) { NET.points.push({ ip: '192.0.2.' + (i + 10), program: c[3], place: c[0], detail: c[0] + ' (Beispiel)', lat: c[1], lon: c[2], route: [] }); });
+
+  // ---------- Katalog aller Graphen und Diagramme (Reiter „Graphen") ----------
+  // Ein neues Diagramm = ein Eintrag: title, sub() für die Unterzeile, draw(x, X, Y, W, H, f) zeichnet in das Rechteck
+  // (f = Schriftgröße, damit dasselbe Diagramm als Kachel, als Seite und auf dem 34" passt), rows() für die Infokarte,
+  // on = Datenquelle, bei deren Änderung neu gezeichnet wird. Farben und Linien kommen aus den Helfern darunter.
+  var HIST_MAX = 600, HIST = [];  // Systemwerte der letzten 10 min bei 1 Hz: [CPU %, RAM %, CPU °C, GPU °C, SSD °C]
+  var DISKS = { '/': [47, 7.4e11], '/boot/efi': [8, 4.6e8] };
+  (function () { for (var i = 0; i < 300; i++) HIST.push([14 + 9 * Math.sin(i * 0.11) + 5 * Math.sin(i * 0.43), 21 + 2 * Math.sin(i * 0.03), 50 + 4 * Math.sin(i * 0.07), 47 + 2 * Math.sin(i * 0.05), 34 + Math.sin(i * 0.02)]); })();
+  function lastOf(a) { return a[a.length - 1]; }
+  function liveText() { return LIVE.on ? 'live' : 'Beispielwerte'; }
+  function sum(a) { return a.reduce(function (p, q) { return p + q; }, 0); }
+  // Linien über die Zeit, rechtsbündig; series = [[Name, Farbe, Spalte in HIST]], Name mit aktuellem Wert als Legende
+  function drawLines(x, X, Y, W, H, f, series, unit, lo, hi) {
+    var l = X + f * 2.6, t = Y + f * 2.2, b = Y + H - f * 1.6, w = X + W - l - f * 0.6, lx = l;
+    // Legende verkleinern, falls sie sonst über den Rand läuft (schmale Kacheln)
+    var names = series.map(function (s) { var v = HIST.length ? lastOf(HIST)[s[2]] : null; return s[0] + ' ' + (v == null ? '–' : fmtNum(v, 0) + unit); });
+    x.font = '600 ' + f + 'px ' + FONT;
+    var lf = f * Math.min(1, w / sum(names.map(function (n) { return x.measureText(n).width + f * 2.4; })));
+    series.forEach(function (s, i) {
+      x.fillStyle = s[1]; x.fillRect(lx, Y + f * 0.55, lf * 0.9, lf * 0.28);
+      txt(x, names[i], lx + lf * 1.2, Y + f, lf, HUD.fg, 600); lx += x.measureText(names[i]).width + lf * 2.4;
+    });
+    for (var g = 0; g < 3; g++) {
+      var gy = t + g * (b - t) / 2;
+      x.strokeStyle = HUD.border; x.lineWidth = Math.max(1, f / 14); x.beginPath(); x.moveTo(l, gy); x.lineTo(l + w, gy); x.stroke();
+      txt(x, fmtNum(hi - g * (hi - lo) / 2, 0), l - f * 0.5, gy + f * 0.35, f * 0.9, HUD.muted, 500, 'right');
+    }
+    txt(x, 'vor 10 min', l, Y + H - f * 0.2, f * 0.9, HUD.muted, 500); txt(x, 'jetzt', l + w, Y + H - f * 0.2, f * 0.9, HUD.muted, 500, 'right');
+    series.forEach(function (s) {
+      x.strokeStyle = s[1]; x.lineWidth = Math.max(1.5, f / 7); x.lineJoin = 'round'; x.beginPath(); var pen = false;
+      HIST.forEach(function (v, i) {
+        if (v[s[2]] == null) { pen = false; return; }
+        var px = l + w - (HIST.length - 1 - i) * w / (HIST_MAX - 1), py = b - (Math.max(lo, Math.min(hi, v[s[2]])) - lo) / (hi - lo) * (b - t);
+        if (pen) x.lineTo(px, py); else x.moveTo(px, py); pen = true;
+      });
+      x.stroke();
+    });
+  }
+  // Gestapelte Säulen; cols = [[Beschriftung, [Werte]]]
+  function drawCols(x, X, Y, W, H, f, cols, colors) {
+    var max = Math.max.apply(null, cols.map(function (c) { return sum(c[1]); }).concat([1])), b = Y + H - f * 1.6, t = Y + f * 1.6, bw = W / cols.length, every = Math.ceil(f * 3.6 / bw);
+    x.fillStyle = HUD.border; x.fillRect(X, b, W, Math.max(1, f / 14));
+    cols.forEach(function (c, i) {
+      var y = b, px = X + i * bw + bw * 0.14;
+      c[1].forEach(function (v, k) { var bh = v / max * (b - t); x.fillStyle = colors[k]; x.fillRect(px, y - bh, bw * 0.72, Math.max(0, bh - (v ? f / 10 : 0))); y -= bh; });
+      if (sum(c[1])) txt(x, String(sum(c[1])), px + bw * 0.36, y - f * 0.35, f * 0.9, HUD.fg, 600, 'center');
+      if ((cols.length - 1 - i) % every === 0) txt(x, c[0], px + bw * 0.36, Y + H - f * 0.2, f * 0.9, HUD.muted, 500, 'center');
+    });
+  }
+  // Waagerechte Balken; rows = [[Name, [Werte], Text rechts]], max fest oder aus den Daten
+  function drawBars(x, X, Y, W, H, f, rows, colors, max) {
+    if (!rows.length) { txt(x, 'Keine Daten', X + W / 2, Y + H / 2, f, HUD.muted, 500, 'center'); return; }
+    rows = rows.slice(0, Math.max(1, Math.floor(H / (f * 2.1))));
+    var rh = Math.min(H / rows.length, f * 4), y0 = Y + (H - rh * rows.length) / 2;
+    max = max || Math.max.apply(null, rows.map(function (r) { return sum(r[1]); }).concat([1]));
+    rows.forEach(function (r, i) {
+      var y = y0 + i * rh, bx = X;
+      txt(x, r[2], X + W, y + f, f, HUD.fg, 600, 'right'); var tw = x.measureText(r[2]).width;
+      x.font = '500 ' + f + 'px ' + FONT; txt(x, fit(x, r[0], W - tw - f), X, y + f, f, HUD.fg, 500);
+      x.fillStyle = HUD.border; x.fillRect(X, y + f * 1.4, W, f * 0.45);
+      r[1].forEach(function (v, k) { var bw = v / max * W; x.fillStyle = colors[k]; x.fillRect(bx, y + f * 1.4, bw, f * 0.45); bx += bw; });
+    });
+  }
+  function countBy(list, key, parts) {  // -> [[Name, [Anzahl je Teil], Summe]], häufigste zuerst
+    var by = {}; list.forEach(function (e) { var k = key(e); (by[k] = by[k] || parts.map(function () { return 0; }))[parts.length > 1 ? parts.indexOf(e.level) : 0]++; });
+    return Object.keys(by).map(function (k) { return [k, by[k], String(sum(by[k]))]; }).sort(function (a, b) { return sum(b[1]) - sum(a[1]); });
+  }
+  var LV = ['CRIT', 'WARN', 'INFO'], LVC = LV.map(function (l) { return LEVEL[l]; });
+  function anomCols() {  // 12 Abschnitte zu je 5 min
+    var now = Date.now(), cols = []; for (var i = 11; i >= 0; i--) cols.push([i ? '−' + i * 5 : 'jetzt', [0, 0, 0]]);
+    anomsLastHour().forEach(function (a) { var i = 11 - Math.max(0, Math.min(11, Math.floor((now - a.ts) / 300e3))); cols[i][1][LV.indexOf(a.level)]++; });
+    return cols;
+  }
+  function routerCols() {  // die letzten 7 Kalendertage: Probleme und übrige Ereignisse
+    var cols = [], at = {}; for (var i = 6; i >= 0; i--) { var d = new Date(); d.setDate(d.getDate() - i); at[d.toDateString()] = cols.length; cols.push([d.toLocaleDateString('de-DE', { weekday: 'short' }), [0, 0]]); }
+    FRITZ.log.forEach(function (e) { var i = at[new Date(e[0]).toDateString()]; if (i != null) cols[i][1][e[2] ? 0 : 1]++; });
+    return cols;
+  }
+  function diskRows() { return Object.keys(DISKS).map(function (m) { return [m === '/' ? 'Linux Mint (/)' : m, [DISKS[m][0]], fmtNum(DISKS[m][0], 0) + ' % · ' + size(DISKS[m][1]) + ' frei']; }).sort(function (a, b) { return b[1][0] - a[1][0]; }); }
+  function netRows() { return countBy(NET.offline ? [] : NET.points, function (p) { return p.program || 'unbekannt'; }, ['n']); }
+  function unitRows() { return countBy(anoms, function (a) { return a.unit; }, LV); }
+  function asRows(list) { return list.map(function (r) { return [r[0], r[2]]; }); }
+  function colRows(cols) { return cols.filter(function (c) { return sum(c[1]); }).map(function (c) { return [c[0], c[1].join(' / ')]; }).reverse(); }
+  // Vorschau des 3D-Ablaufs (docs/ablauf-3d.html): Plattformen, Leitungen und Stationen in dessen Koordinaten [x, z].
+  // Gezeichnet statt als Bild geladen, weil ein Bild von file:// die 34"-Textur für WebGL sperren würde.
+  var ABLAUF = {
+    zones: [[-42.5, -33.5, -5, 5], [-32, 27.2, -15.5, 21], [32.4, 53.4, -13.5, 17], [26, 44, -23.5, -15.6]],
+    lines: [[[-38, 0], [49, 0]], [[-38, 0], [-38, -11.5], [23, -11.5], [23, 0]], [[23, -2.8], [30, -2.8], [30, -19.5]], [[37, 0], [37, 11.5], [30, 11.5], [30, 2.8], [23, 2.8], [23, 11.5], [-38, 11.5], [-38, 0]],
+      [[-38, 0], [-38, -30], [49, -30], [49, -9], [44, -9], [44, 0]]],
+    dots: [[-38, 0, 'PC'], [-28, 0], [-19.5, 0], [-11, 0], [-2.5, 0, 'Waage'], [6, 0], [14, 0], [23, 0, 'Anschluss'], [6, -11.5], [37, 0, 'Dashboard'], [37, 11.5], [9, 11.5, 'Schleuse'], [-2.5, 11.5], [49, -9], [49, 0], [30, -19.5]]
+  };
+  function drawAblauf(x, X, Y, W, H, f) {
+    var s = Math.min(W / 108, H / 54), P = function (p) { return [X + W / 2 + (p[0] - 6 + p[1] * 0.25) * s, Y + H / 2 + (p[1] * 0.72 + 4.6 - p[0] * 0.16) * s]; };
+    var path = function (pts) { x.beginPath(); pts.forEach(function (p, i) { var q = P(p); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); };
+    x.lineJoin = 'round';
+    ABLAUF.zones.forEach(function (z) { path([[z[0], z[2]], [z[1], z[2]], [z[1], z[3]], [z[0], z[3]]]); x.closePath(); x.fillStyle = 'rgba(255,255,255,0.05)'; x.fill(); x.strokeStyle = HUD.border; x.lineWidth = Math.max(1, f / 14); x.stroke(); });
+    ABLAUF.lines.forEach(function (l) { path(l); x.strokeStyle = HUD.accent; x.lineWidth = Math.max(1.2, f / 9); x.stroke(); });
+    ABLAUF.dots.forEach(function (d) { var q = P(d); x.beginPath(); x.arc(q[0], q[1], s * 1.5, 0, Math.PI * 2); x.fillStyle = HUD.fg; x.fill(); if (d[2]) txt(x, d[2], q[0], q[1] - s * 2.4, f * 0.85, HUD.fg, 600, 'center'); });
+  }
+  function graphChart(id) {
+    var def = GRAPH_DEF[id], d = def.d;
+    return { title: def.title, graph: true, sub: function () { return d.groups.length + ' Gruppen · ' + d.nodes.length + ' Knoten · ' + d.links.length + ' Kanten' + (d.sample ? ' · Beispiel' : ''); },
+      draw: function (x, X, Y, W, H, f) {
+        var s = Math.min(W * 0.72, H * 0.78) * 0.5, cy = Y + H / 2 - f * 0.4;
+        x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip();
+        if (d.core) { x.strokeStyle = 'rgba(125,200,220,0.22)'; x.lineWidth = Math.max(1, f / 14); x.beginPath(); x.arc(X + W / 2, cy, s * 1.2, 0, Math.PI * 2); x.stroke(); }
+        drawHubs(x, d, project(d.gpos, 0.6, 0.35, X + W / 2, cy, s), { focus: -1, r: Math.min(W, H) * (d.core ? 0.045 : 0.06), lw: f / 14, font: f > 16 ? f * (d.groups.length > 10 ? 0.75 : 0.95) : 0 });
+        x.restore();
+      } };
+  }
+  // Festplatten-Stadt (stadt.py): nur da, wenn werkbank.py eine gebaute Seite gefunden hat. Vorschau: ein Haus je Viertel.
+  var STADT = window.WERKBANK_STADT, STADT_COL = ['#3fb4d6', '#8d7fe0', '#6385ab', '#4fcf9e', '#4486e0', '#74d8d6'];
+  function stadtGb(kb) { return fmtNum(kb / 1048576, 0) + ' GB'; }  // wie in der Stadt: 1 GB = 1024³ Byte
+  function drawStadt(x, X, Y, W, H, f) {
+    var hs = STADT.hoods.slice(0, 12), n = 4, s = Math.min(W / 9, H / 7.4), ox = X + W / 2 + s * 0.5, oy = Y + H * 0.5;
+    var P = function (a, b, h) { return [ox + (a - b) * s, oy + (a + b - n) * s * 0.5 - h]; };
+    var face = function (pts, c, dim) { x.beginPath(); pts.forEach(function (q, i) { if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.closePath(); x.fillStyle = c; x.fill(); if (dim) { x.fillStyle = 'rgba(0,0,0,' + dim + ')'; x.fill(); } };
+    face([P(-0.2, -0.2, 0), P(n + 0.2, -0.2, 0), P(n + 0.2, 3.2, 0), P(-0.2, 3.2, 0)], 'rgba(255,255,255,0.08)');
+    hs.forEach(function (h, i) {
+      var a = i % n + 0.12, b = Math.floor(i / n) + 0.12, a2 = a + 0.76, b2 = b + 0.76, t = s * 1.5 * Math.pow(h[1] / hs[0][1], 0.42), c = STADT_COL[h[2]] || STADT_COL[2];
+      face([P(a, b2, 0), P(a2, b2, 0), P(a2, b2, t), P(a, b2, t)], c, 0.18);
+      face([P(a2, b, 0), P(a2, b2, 0), P(a2, b2, t), P(a2, b, t)], c, 0.38);
+      face([P(a, b, t), P(a2, b, t), P(a2, b2, t), P(a, b2, t)], c);
+    });
+    hs.slice(0, 3).forEach(function (h, i) { txt(x, h[0] + ' · ' + stadtGb(h[1]), X + W / 2, Y + H - f * (3.4 - i * 1.3), f * 0.95, HUD.fg, i ? 400 : 600, 'center'); });
+  }
+  var CHART = {
+    alles: graphChart('alles'), kg: graphChart('kg'), home: graphChart('home'),
+    ablauf: { title: 'Ablauf von logsentry', page: '../../docs/ablauf-3d.html', sub: function () { return '3D-Modell · vom Logeintrag bis zur Aktion'; }, draw: drawAblauf, rows: function () { return []; } },
+    stadt: { title: 'Festplatten-Stadt', page: STADT && STADT.url + '#theme=dark', sub: function () { return '3D-Modell · ' + stadtGb(STADT.used) + ' in ' + STADT.dirs.toLocaleString('de') + ' Ordnern · Stand ' + STADT.date; }, draw: drawStadt, rows: function () { return []; } },
+    last: { title: 'CPU und Arbeitsspeicher', on: 'sys', sub: function () { return liveText() + ' · letzte 10 min'; },
+      draw: function (x, X, Y, W, H, f) { drawLines(x, X, Y, W, H, f, [['CPU', HUD.accent, 0], ['RAM', HUD.ok, 1]], ' %', 0, 100); },
+      rows: function () { var v = lastOf(HIST); return v ? [['CPU jetzt', fmtNum(v[0], 1) + ' %'], ['CPU Spitze', fmtNum(Math.max.apply(null, HIST.map(function (q) { return q[0]; })), 1) + ' %'], ['RAM jetzt', fmtNum(v[1], 1) + ' %']] : []; } },
+    temps: { title: 'Temperaturen', on: 'sys', sub: function () { return liveText() + ' · letzte 10 min'; },
+      draw: function (x, X, Y, W, H, f) { drawLines(x, X, Y, W, H, f, [['CPU', HUD.accent, 2], ['GPU', HUD.warn, 3], ['SSD', HUD.ok, 4]], ' °C', 20, 100); },
+      rows: function () { return ['CPU', 'GPU', 'SSD'].map(function (n, i) { var a = HIST.map(function (q) { return q[i + 2]; }).filter(function (q) { return q != null; }); return [n, a.length ? degC(lastOf(a)) + ' · höchstens ' + degC(Math.max.apply(null, a)) : '–']; }); } },
+    entropie: { title: 'Entropie der Logs', on: 'live', sub: function () { return liveText() + ' · letzte 5 min · ' + fmtNum(lastOf(LIVE.entropy) || 0, 2) + ' bit'; },
+      draw: function (x, X, Y, W, H, f) { drawEntropy(x, X + f * 2.4, Y + f * 0.8, X + W - f * 0.6, Y + H - f * 0.8, ENTROPY_MAX, Math.max(1.5, f / 6), f * 0.9); },
+      rows: function () { return [['Aktuell', fmtNum(lastOf(LIVE.entropy) || 0, 2) + ' bit'], ['z-Wert', fmtNum(LIVE.z, 2)], ['Ereignisse in 60 s', String(LIVE.events)]]; } },
+    anomzeit: { title: 'Anomalien im Verlauf', on: 'live', sub: function () { return liveText() + ' · letzte 60 min in 5-Minuten-Schritten'; },
+      draw: function (x, X, Y, W, H, f) { drawCols(x, X, Y, W, H, f, anomCols(), LVC); },
+      rows: function () { return colRows(anomCols()); }, note: 'Rot kritisch, gelb Warnung, cyan Info. Zahlen in dieser Reihenfolge, Beschriftung in Minuten.' },
+    anomunit: { title: 'Anomalien nach Dienst', on: 'live', sub: function () { return liveText() + ' · letzte ' + anoms.length + ' Anomalien'; },
+      draw: function (x, X, Y, W, H, f) { drawBars(x, X, Y, W, H, f, unitRows(), LVC); },
+      rows: function () { return asRows(unitRows()); }, note: 'Rot kritisch, gelb Warnung, cyan Info.' },
+    speicher: { title: 'Speicherbelegung', on: 'sys', sub: function () { return liveText() + ' · eingehängte Laufwerke'; },
+      draw: function (x, X, Y, W, H, f) { drawBars(x, X, Y, W, H, f, diskRows(), [HUD.accent], 100); }, rows: function () { return asRows(diskRows()); } },
+    netz: { title: 'Verbindungen nach Programm', on: 'net', sub: function () { return (NET.live ? 'live' : 'Beispielwerte') + ' · ' + (NET.offline ? 0 : NET.points.length) + ' aktiv'; },
+      draw: function (x, X, Y, W, H, f) { drawBars(x, X, Y, W, H, f, netRows(), [HUD.accent]); }, rows: function () { return asRows(netRows()); } },
+    router: { title: 'Router-Ereignisse', on: 'fritz', sub: function () { return (FRITZ.live ? 'live von der Fritz!Box' : 'Beispielwerte') + ' · letzte 7 Tage'; },
+      draw: function (x, X, Y, W, H, f) { drawCols(x, X, Y, W, H, f, routerCols(), [HUD.crit, HUD.accent]); },
+      rows: function () { return colRows(routerCols()); }, note: 'Rot Probleme, cyan übrige Ereignisse. Die Box merkt sich nur begrenzt viele Meldungen, ältere Tage können deshalb fehlen.' }
+  };
+
+  if (!STADT) delete CHART.stadt;
+  // Kern und Schale: gibt es die ausführliche 3D-Seite (~/wissensgraph-3d, nur lokal), ersetzt sie die einfache Darstellung
+  var KERN = window.WERKBANK_KERN;
+  if (KERN) (function () {
+    var im = new Image(), flat = CHART.alles.draw;
+    CHART.alles = { title: 'Kern und Schale', page: KERN.url, rows: function () { return []; },
+      sub: function () { return '3D-Modell · ' + KERN.groups + ' Gruppen · ' + KERN.nodes + ' Knoten · ' + KERN.links + ' Kanten'; },
+      draw: function (x, X, Y, W, H, f) {
+        if (!im.naturalWidth) return flat(x, X, Y, W, H, f);
+        var s = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
+        x.save(); x.beginPath(); x.roundRect(X + (W - w) / 2, Y + (H - h) / 2, w, h, f / 2); x.clip(); x.drawImage(im, X + (W - w) / 2, Y + (H - h) / 2, w, h); x.restore();
+      } };
+    im.onload = function () { texMain.repaint(); requestRender(); if (pg.kind === 'charts') drawPage(); };
+    if (KERN.img) im.src = KERN.img;  // Data-URI: ein Bild von file:// würde die 34"-Textur für WebGL sperren
+  })();
+
+  // Favoriten (höchstens zwei) erscheinen auf dem 34"; bleiben über einen Neustart gespeichert
+  var FAV_MAX = 2, FAV = ['kg', 'home'];
+  try { var favSaved = JSON.parse(localStorage.getItem('werkbank-favoriten')); if (Array.isArray(favSaved)) FAV = favSaved.filter(function (id, i) { return Object.prototype.hasOwnProperty.call(CHART, id) && favSaved.indexOf(id) === i; }).slice(0, FAV_MAX); } catch (e) {}
+  function toggleFav(id) {  // false = schon zwei Favoriten
+    var i = FAV.indexOf(id);
+    if (i >= 0) FAV.splice(i, 1); else if (FAV.length >= FAV_MAX) return false; else FAV.push(id);
+    try { localStorage.setItem('werkbank-favoriten', JSON.stringify(FAV)); } catch (e) {}
+    texMain.repaint(); requestRender(); renderPanel();
+    return true;
+  }
+  function favRows() {
+    return FAV.map(function (id, i) { return [FAV.length < 2 ? 'Favorit' : i ? 'Rechts' : 'Links', CHART[id].title]; })
+      .concat([FAV.length ? ['Klick auf den Bildschirm', 'öffnet das Diagramm'] : ['Keine Favoriten', 'im Reiter „Graphen" mit dem Stern wählen']]);
+  }
+  // Neue Daten einer Quelle: 34" nur neu zeichnen, wenn ein Favorit davon lebt (Regel 20)
+  function chartData(src) {
+    if (pg.kind === 'charts' || pg.kind === 'chart' && CHART[pg.id].on === src) { drawPage(src); if (pg.kind === 'chart') showInfo(); }
+    else if (!pg.kind && FAV.some(function (id) { return CHART[id].on === src; })) { texMain.repaint(); requestRender(); }
+  }
+
+  // 34" Curved: die Favoriten nebeneinander, ein einzelner füllt den Bildschirm. Klick öffnet das Diagramm.
+  var MAIN_W = 2100, MAIN_H = 880;
+  function mainRegions() { return FAV.length === 2 ? [[30, 30, 1005, 820], [1065, 30, 1005, 820]] : [[30, 30, 2040, 820]]; }
+  var texMain = canvasTex(MAIN_W, MAIN_H, function (x, w, h) {
+    x.fillStyle = HUD.bg; x.fillRect(0, 0, w, h);
+    mainRegions().forEach(function (q, i) {
+      var c = CHART[FAV[i]], cx = q[0], cy = q[1], gw = q[2], gh = q[3];
+      hudCard(x, cx, cy, gw, gh);
+      if (!c) { txt(x, 'Noch keine Favoriten', cx + gw / 2, cy + gh / 2 - 20, 80, HUD.fg, 700, 'center'); txt(x, 'Klicken und mit dem Stern bis zu zwei auswählen', cx + gw / 2, cy + gh / 2 + 60, 46, HUD.muted, 500, 'center'); return; }
+      x.font = '700 72px ' + FONT; txt(x, fit(x, c.title, gw - 88), cx + 44, cy + 92, 72, HUD.fg, 700);
+      x.font = '500 38px ' + FONT; txt(x, fit(x, c.sub(), gw - 88), cx + 44, cy + 148, 38, HUD.muted, 500);
+      c.draw(x, cx + 44, cy + 190, gw - 88, gh - 230, 32);
+    });
+  });
+
   // Endstandorte mit Anzahl der Verbindungen, häufigste zuerst
   function netPlaces() {
     var by = {};
@@ -1013,6 +1256,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   }
   function applyNet(d) {
     NET = { live: true, home: d.home || NET.home, points: d.points || [], unresolved: d.unresolved || 0, offline: !!d.router_offline, error: d.error };
+    chartData('net');
     var sig = JSON.stringify(netPlaces().map(function (p) { return [p.place, p.n]; })) + NET.offline;
     if (sig !== applyNet.sig) { applyNet.sig = sig; texTop.repaint(); requestRender(); if (pg.kind === 'globe') showInfo(); }
   }
@@ -1436,6 +1680,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     }
     setLeds(); texRouter.repaint(); requestRender();
     if (pg.kind === 'router' || pg.kind === 'devices') { renderList(); showInfo(); }
+    chartData('fritz');
   }
 
   // Lautsprecher (Marshall) auf dem flachen Fuß der beiden mittleren Monitore: schwarzes Gehäuse, Stoffgitter mit Messingrahmen,
@@ -2245,7 +2490,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     for (var i = 0; i < hits.length; i++) {
       var ud = hits[i].object.userData, p = ud.part;
       if (view !== 'pc') {
-        if (hits[i].object === scr) { var g = mainRegionAt(hits[i].uv); if (g) return 'graph:' + g; }
+        if (hits[i].object === scr) { var g = mainRegionAt(hits[i].uv); if (g) return FAV.length ? 'graph:' + g : 'page:charts'; }
         if (ud.screen && ud.mon === 'top') return 'page:globe';
         if (ud.screen && ud.mon === 'portrait') return 'page:anom';
         if (ud.router) return 'page:router';
@@ -2266,7 +2511,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     if (moved > 6) return;
     var p = partAt(e);
     if (!p) return;
-    if (p.indexOf('graph:') === 0) openPage('graph', p.slice(6));
+    if (p.indexOf('graph:') === 0) openChart(p.slice(6));
     else if (p.indexOf('page:') === 0) openPage(p.slice(5));
     else if (view !== 'pc' && p.indexOf('mon:') === 0) enterMon(p.slice(4));
     else if (view !== 'pc' && p === 'pc') enterPc();
@@ -2279,7 +2524,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     if (p) {
       renderer.domElement.style.cursor = 'pointer';
       tip.hidden = false;
-      tip.textContent = p.indexOf('graph:') === 0 ? GRAPH_DEF[p.slice(6)].title + ' – öffnen' : p.indexOf('page:') === 0 ? PAGE_TIP[p.slice(5)] : p.indexOf('mon:') === 0 ? MONS[p.slice(4)].name + ' – anklicken' : view !== 'pc' ? 'Mein PC · ' + pcTemp + ' – anklicken' : PARTS[p].name;
+      tip.textContent = p.indexOf('graph:') === 0 ? CHART[p.slice(6)].title + ' – öffnen' : p.indexOf('page:') === 0 ? PAGE_TIP[p.slice(5)] : p.indexOf('mon:') === 0 ? MONS[p.slice(4)].name + ' – anklicken' : view !== 'pc' ? 'Mein PC · ' + pcTemp + ' – anklicken' : PARTS[p].name;
       tip.style.left = (e.clientX - r.left) + 'px'; tip.style.top = (e.clientY - r.top) + 'px';
       if (view !== 'pc') pcHelper.visible = p === 'pc';
       else if (p !== selected) { hovHelper.box.copy(localBox(partGroups[p]).expandByScalar(0.3)); hovHelper.visible = true; }
@@ -2293,20 +2538,27 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
 
   // ---------- Detailseiten: Klick auf einen Bildschirminhalt ----------
   // graph = Wissensgraph/Home-Übersicht (34"), globe = Weltkugel (27" oben), anom = Entropie und alle Anomalien (hochkant).
-  // Texturkoordinate des 34" -> Graph-Karte. Die Textur ist gespiegelt (repeat.x = -1), daher 1 - u.
+  // charts = Übersicht aller Graphen und Diagramme, chart = ein Diagramm groß.
+  // Texturkoordinate des 34" -> Favorit. Die Textur ist gespiegelt (repeat.x = -1), daher 1 - u.
   function mainRegionAt(uv) {
     if (!uv) return null;
     var px = (1 - uv.x) * MAIN_W, py = (1 - uv.y) * MAIN_H;
-    for (var id in MAIN_REGIONS) { var r = MAIN_REGIONS[id]; if (px >= r[0] && px <= r[0] + r[2] && py >= r[1] && py <= r[1] + r[3]) return id; }
-    return null;
+    var hit = null;
+    mainRegions().forEach(function (r, i) { if (px >= r[0] && px <= r[0] + r[2] && py >= r[1] && py <= r[1] + r[3]) hit = FAV[i] || 'leer'; });
+    return hit;
   }
   router.traverse(function (o) { if (o.isMesh) pickables.push(o); });
-  var PAGE_TIP = { router: 'Router – Ereignisse öffnen', devices: 'Geräte im Netzwerk', globe: 'Weltkugel & Verbindungen – öffnen', anom: 'Entropie & alle Anomalien – öffnen' };
+  var PAGE_TIP = { charts: 'Graphen auswählen', router: 'Router – Ereignisse öffnen', devices: 'Geräte im Netzwerk', globe: 'Weltkugel & Verbindungen – öffnen', anom: 'Entropie & alle Anomalien – öffnen' };
   var gpage = document.getElementById('gpage'), gcv = document.getElementById('gcanvas'), ginfo = document.getElementById('ginfo');
   var apage = document.getElementById('apage'), echart = document.getElementById('echart'), alist = document.getElementById('alist');
   var pg = { kind: null };
-  function openPage(kind, arg) {
-    pg = { kind: kind, id: arg, d: arg ? GRAPH_DEF[arg].d : null, yaw: 0.6, pitch: 0.35, zoom: 1, hover: -1, sel: -1, group: -1,
+  function openChart(id, from) { openPage(CHART[id].graph ? 'graph' : 'chart', id, from); }
+  // Diagramme mit eigener Seite (CHART.page) laufen im iframe; ohne src gibt er seinen WebGL-Kontext wieder frei
+  var gframe = document.getElementById('gframe');
+  function setFrame(src) { gframe.hidden = !src; if (src) gframe.src = src; else gframe.removeAttribute('src'); }
+  window.addEventListener('message', function (e) { if (e.source === gframe.contentWindow && e.data === 'werkbank-zurueck') goBack(); });
+  function openPage(kind, arg, from) {
+    pg = { kind: kind, id: arg, from: from, d: kind === 'graph' ? GRAPH_DEF[arg].d : null, yaw: 0.6, pitch: 0.35, zoom: 1, hover: -1, sel: -1, group: -1,
       filter: 'ALLE', drag: null, P: [], hits: [], phase: 0,
       // Kamera wie GlobeCamera::centered_on(Zuhause): yaw = Länge, pitch = -Breite
       cam: { yaw: NET.home.lon * DEG, pitch: Math.max(-1.3, Math.min(1.3, -NET.home.lat * DEG)), zoom: 1, vy: 0, vp: 0, idle: performance.now() } };
@@ -2314,18 +2566,25 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     gpage.hidden = false; tip.hidden = true;
     var isList = kind === 'router' || kind === 'devices';
     if (isList) pg.sel = null;
-    gcv.hidden = kind === 'anom' || isList; apage.hidden = kind !== 'anom'; lpage.hidden = !isList;
+    gcv.hidden = kind === 'anom' || kind === 'charts' || isList; cpage.hidden = kind !== 'charts'; ginfo.hidden = kind === 'charts';
+    var own = kind === 'chart' && CHART[arg].page; setFrame(own); if (own) gframe.title = CHART[arg].title; if (own) gcv.hidden = ginfo.hidden = true;
+    document.getElementById('gbackText').textContent = from === 'charts' ? 'Alle Graphen' : 'Werkbank'; apage.hidden = kind !== 'anom'; lpage.hidden = !isList;
     setNav(kind);
-    document.getElementById('gcrumb').textContent = 'Schreibtisch › ' + (kind === 'router' ? 'Wand › Router › Ereignisse' : kind === 'devices' ? 'Router › Geräte im Netzwerk' : kind === 'graph' ? '34" › ' + GRAPH_DEF[arg].title : kind === 'globe' ? '27" oben › Verbindungen' : '27" hochkant › Anomalien');
+    document.getElementById('gcrumb').textContent = 'Schreibtisch › ' + (kind === 'router' ? 'Wand › Router › Ereignisse' : kind === 'devices' ? 'Router › Geräte im Netzwerk' : kind === 'charts' ? 'Graphen' : kind === 'graph' || kind === 'chart' ? 'Graphen › ' + CHART[arg].title : kind === 'globe' ? '27" oben › Verbindungen' : '27" hochkant › Anomalien');
     if (kind === 'anom') renderAnomList();
     if (isList) renderList();
+    if (kind === 'charts') renderCharts();
     showInfo(); drawPage();
     document.getElementById('gback').focus();
   }
-  function closePage() { gpage.hidden = true; pg = { kind: null }; setNav(null); requestRender(); }
+  function closePage() { setFrame(null); gpage.hidden = true; pg = { kind: null }; setNav(null); texMain.repaint(); requestRender(); }
+  function goBack() {
+    if (pg.from === 'charts') openPage('charts'); else closePage();
+  }
   // Tabs oben rechts als Schnellzugriff auf dieselben Seiten wie die Bildschirme
-  var NAV = { werkbank: null, graphen: 'graph', anomalien: 'anom', netzwerk: 'globe', geraete: 'devices' };
+  var NAV = { werkbank: null, graphen: 'charts', anomalien: 'anom', netzwerk: 'globe', geraete: 'devices' };
   function setNav(kind) {
+    if (kind === 'graph' || kind === 'chart') kind = 'charts';
     document.querySelectorAll('nav a').forEach(function (a) {
       var on = NAV[a.getAttribute('href').slice(1)] === kind;
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -2336,11 +2595,11 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       e.preventDefault();
       var kind = NAV[a.getAttribute('href').slice(1)];
       if (!kind) { if (pg.kind) closePage(); if (view !== 'desk') leavePc(); return; }
-      if (pg.kind !== kind) openPage(kind, kind === 'graph' ? 'kg' : undefined);
+      if (pg.kind !== kind) openPage(kind);
     });
   });
-  document.getElementById('gback').addEventListener('click', closePage);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pg.kind) closePage(); });
+  document.getElementById('gback').addEventListener('click', goBack);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pg.kind) goBack(); });
   liveListeners.push(function () { if (pg.kind === 'anom') drawPage(); });
   anomListeners.push(function () { if (pg.kind === 'anom') { renderAnomList(); if (pg.sel < 0) showInfo(); } });
 
@@ -2350,8 +2609,49 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     var x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
     return { x: x, w: w, h: h, side: w > 760 ? 360 : 0 };  // side: Platz für die Infokarte rechts
   }
-  function drawPage() {
+  // Übersicht: eine Kachel je Eintrag im Katalog, der Stern merkt sie für den 34" vor
+  var cpage = document.getElementById('cpage'), cgrid = document.getElementById('cgrid'), tiles = {};
+  function starButton(id, label) {
+    var b = el('button', 'star'); b.type = 'button';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z"></path></svg>';
+    function sync() {
+      var on = FAV.indexOf(id) >= 0, t = on ? 'Favorit entfernen' : 'Als Favorit auf den 34" legen';
+      b.setAttribute('aria-pressed', String(on)); b.title = t; b.setAttribute('aria-label', CHART[id].title + ': Favorit');
+      if (label) b.lastChild.textContent = on ? 'Favorit auf dem 34"' : t;
+    }
+    if (label) b.appendChild(el('span'));
+    b.addEventListener('click', function () {
+      if (toggleFav(id)) { sync(); syncFavs(); }
+      else if (label) b.lastChild.textContent = 'Schon zwei Favoriten – zuerst einen entfernen';
+      else syncFavs('Schon zwei Favoriten. Entferne zuerst einen, dann kannst du „' + CHART[id].title + '" wählen.');
+    });
+    sync(); return b;
+  }
+  function syncFavs(warn) {
+    var s = document.getElementById('cstate');
+    s.className = warn ? 'full' : '';
+    s.textContent = warn || (FAV.length ? 'Auf dem 34": ' + FAV.map(function (id) { return CHART[id].title; }).join(' und ') + ' (' + FAV.length + ' von ' + FAV_MAX + ')' : 'Markiere bis zu zwei mit dem Stern, sie erscheinen auf dem 34".');
+    Object.keys(tiles).forEach(function (id) { tiles[id].box.classList.toggle('fav', FAV.indexOf(id) >= 0); });
+  }
+  function renderCharts() {
+    cgrid.textContent = ''; tiles = {};
+    Object.keys(CHART).forEach(function (id) {
+      var box = el('div', 'tile'), open = el('button', 'open'), sub = el('span', 'm'), cv = el('canvas');
+      open.type = 'button'; open.append(el('b', null, CHART[id].title), sub, cv);
+      open.addEventListener('click', function () { openChart(id, 'charts'); });
+      box.append(open, starButton(id)); cgrid.appendChild(box); tiles[id] = { box: box, sub: sub, cv: cv };
+    });
+    syncFavs();
+  }
+  function drawPage(src) {
     if (!pg.kind) return;
+    if (pg.kind === 'charts') {
+      Object.keys(tiles).forEach(function (id) {
+        var c = CHART[id], t = tiles[id]; if (typeof src === 'string' && c.on !== src) return;
+        var q = sizeCanvas(t.cv); q.x.clearRect(0, 0, q.w, q.h); t.sub.textContent = c.sub(); c.draw(q.x, 0, 0, q.w, q.h, 12);
+      });
+      return;
+    }
     if (pg.kind === 'anom') {
       var e = sizeCanvas(echart); e.x.fillStyle = '#03060A'; e.x.fillRect(0, 0, e.w, e.h);
       drawEntropy(e.x, 44, 12, e.w - 14, e.h - 10, ENTROPY_MAX, 2.5, 11);
@@ -2359,37 +2659,40 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       document.getElementById('emeta').textContent = (LIVE.on ? 'live vom Daemon · z = ' + fmtNum(LIVE.z, 2) + ' · ' + LIVE.events + ' Ereignisse im 60-s-Fenster' : 'Beispielwerte') + ' · letzte 5 min';
       return;
     }
-    if (pg.kind === 'router' || pg.kind === 'devices') return;  // reine Listen, kein Canvas
+    if (pg.kind === 'router' || pg.kind === 'devices' || !gframe.hidden) return;  // reine Listen oder eigene Seite, kein Canvas
     var c = sizeCanvas(gcv), x = c.x, cx = (c.w - c.side) / 2, cy = c.h / 2, size = Math.min(c.w - c.side, c.h);
     x.fillStyle = '#03060A'; x.fillRect(0, 0, c.w, c.h);
     if (pg.kind === 'globe') { drawGuiGlobe(x, { w: c.w - c.side - (c.side ? 12 : 0), h: c.h }); return; }
+    if (pg.kind === 'chart') { CHART[pg.id].draw(x, 28, 84, c.w - c.side - 56, c.h - 84 - (c.side ? 28 : c.h * 0.42), c.w > 760 ? 16 : 13); return; }
     var d = pg.d;
     if (pg.group < 0) {
       pg.P = project(d.gpos, pg.yaw, pg.pitch, cx, cy, size * 0.36 * pg.zoom);
-      drawHubs(x, d, pg.P, { focus: pg.hover, r: 30, lw: 1.5, font: 13 });
+      drawHubs(x, d, pg.P, { focus: pg.hover, r: HUB_R(d), lw: 1.5, font: 13 });
     } else {
       var pts = []; d.members[pg.group].forEach(function (i) { pts[i] = d.lpos[i]; });
       pg.P = project(pts, pg.yaw, pg.pitch, cx, cy, size * 0.38 * pg.zoom);
       drawMembers(x, d, pg.group, pg.P, { focus: pg.sel >= 0 ? pg.sel : pg.hover, r: 4, lw: 1, font: 12 });
     }
   }
-  new ResizeObserver(drawPage).observe(gpage);
+  new ResizeObserver(function () { drawPage(); }).observe(gpage);
   // Was liegt unter dem Zeiger? Graph-Übersicht: Gruppe, aufgefächert: Knoten, Weltkugel: Verbindung
   function itemAt(e) {
     var r = gcv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, best = -1, bd = 14 * 14;
     if (pg.kind === 'globe') { pg.hits.forEach(function (h) { var dd = (h[0] - mx) * (h[0] - mx) + (h[1] - my) * (h[1] - my); if (dd < bd) { bd = dd; best = h[2]; } }); return best; }
     pg.P.forEach(function (p, i) {
       if (!p) return;
-      var rr = pg.group < 0 ? hubRadius(pg.d, i, 30, p[3]) : 10, dd = (p[0] - mx) * (p[0] - mx) + (p[1] - my) * (p[1] - my);
+      var rr = pg.group < 0 ? hubRadius(pg.d, i, HUB_R(pg.d), p[3]) : 10, dd = (p[0] - mx) * (p[0] - mx) + (p[1] - my) * (p[1] - my);
       if (dd < Math.max(bd, rr * rr) && (best < 0 || dd < bd)) { bd = dd; best = i; }
     });
     return best;
   }
   gcv.addEventListener('pointerdown', function (e) {
+    if (pg.kind === 'chart') return;
     pg.drag = [e.clientX, e.clientY, 0]; gcv.setPointerCapture(e.pointerId);
     if (pg.cam) { pg.cam.vy = pg.cam.vp = 0; pg.cam.idle = performance.now(); }
   });
   gcv.addEventListener('pointermove', function (e) {
+    if (pg.kind === 'chart') { gcv.style.cursor = 'default'; return; }
     if (pg.drag) {
       var dx = e.clientX - pg.drag[0], dy = e.clientY - pg.drag[1];
       pg.drag[2] += Math.abs(dx) + Math.abs(dy); pg.drag[0] = e.clientX; pg.drag[1] = e.clientY;
@@ -2406,6 +2709,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     if (n !== pg.hover) { pg.hover = n; drawPage(); }
   });
   gcv.addEventListener('pointerup', function (e) {
+    if (pg.kind === 'chart') return;
     var moved = pg.drag ? pg.drag[2] : 0; pg.drag = null; gcv.style.cursor = 'grab';
     if (moved > 5) return;
     var n = itemAt(e);
@@ -2452,26 +2756,27 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
   }
   function backLink(text, fn) { var b = el('button', 'glink', '‹ ' + text); b.type = 'button'; b.addEventListener('click', fn); return b; }
   function showInfo() {
+    if (pg.kind === 'charts') return;
+    var keep = ginfo.contains(document.activeElement) && document.activeElement.classList.contains('star');  // Live-Daten bauen die Karte neu auf
     ginfo.textContent = '';
     var help = el('div', 'm'), ul = el('ul');
     if (pg.kind === 'graph') {
       var def = GRAPH_DEF[pg.id], d = pg.d;
       if (pg.group < 0) {
-        var other = pg.id === 'kg' ? 'home' : 'kg';
-        ginfo.append(backLink(GRAPH_DEF[other].title + ' öffnen', function () { openPage('graph', other); }));
-        ginfo.lastChild.textContent = GRAPH_DEF[other].title + ' öffnen ›';
+        ginfo.append(starButton(pg.id, true));
         ginfo.append(el('h3', null, def.title), el('div', 'm', d.groups.length + ' Gruppen · ' + d.nodes.length + ' Knoten · ' + d.links.length + ' Kanten · ' + (d.sample ? 'Beispieldaten – echte Daten zeigt das Programm (just werkbank)' : def.src)));
+        if (d.core) ginfo.append(el('div', 'm', 'Grün innen: Wissen. Blau außen: Home. ' + d.bridges + ' Brücken verbinden beide.'));
         d.members.map(function (m, g) { return g; }).sort(function (a, b) { return d.members[b].length - d.members[a].length; })
-          .forEach(function (g) { li(ul, holoColor(g), d.groups[g] + ' (' + d.members[g].length + ')', function () { openGroup(g); }); });
+          .forEach(function (g) { li(ul, gcol(d, g), d.groups[g] + ' (' + d.members[g].length + ')', function () { openGroup(g); }); });
         help.textContent = 'Jeder große Punkt ist eine Gruppe, die Linienstärke zeigt, wie viele Kanten zwei Gruppen verbinden (grün sicher, orange vermutet). Klick auf eine Gruppe zeigt ihre Knoten. Ziehen dreht, Mausrad zoomt, Esc führt zurück.';
       } else if (pg.sel < 0) {
         var g = pg.group;
         ginfo.append(backLink('Alle Gruppen', function () { openGroup(-1); }), el('h3', null, d.groups[g]), el('div', 'm', d.members[g].length + ' Knoten'));
-        d.members[g].slice(0, 60).forEach(function (i) { li(ul, holoColor(g), d.nodes[i][0] + ' (' + d.adj[i].length + ')', function () { selectNode(i); }); });
+        d.members[g].slice(0, 60).forEach(function (i) { li(ul, gcol(d, g), d.nodes[i][0] + ' (' + d.adj[i].length + ')', function () { selectNode(i); }); });
         var linked = d.gedges.filter(function (e) { return e[0] === g || e[1] === g; }).sort(function (a, b) { return b[2] - a[2]; });
         if (linked.length) {
           var ul2 = el('ul');
-          linked.forEach(function (e) { var o = e[0] === g ? e[1] : e[0]; li(ul2, holoColor(o), d.groups[o] + ' · ' + e[2] + ' Kanten', function () { openGroup(o); }); });
+          linked.forEach(function (e) { var o = e[0] === g ? e[1] : e[0]; li(ul2, gcol(d, o), d.groups[o] + ' · ' + e[2] + ' Kanten', function () { openGroup(o); }); });
           ginfo.append(ul, el('div', 'm', 'Verbunden mit'), ul2); ul = null;
         }
         help.textContent = 'Klick auf einen Knoten zeigt seine Nachbarn, Klick ins Leere führt zur Übersicht.';
@@ -2480,10 +2785,15 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
         ginfo.append(backLink(d.groups[n[1]], function () { openGroup(n[1]); }), el('h3', null, n[0]), el('div', 'm', d.groups[n[1]] + ' · ' + d.adj[pg.sel].length + ' Verbindungen'));
         d.adj[pg.sel].slice(0, 40).forEach(function (j) {
           var other = d.nodes[j][1] !== n[1];
-          li(ul, holoColor(d.nodes[j][1]), d.nodes[j][0] + (other ? ' · ' + d.groups[d.nodes[j][1]] : ''), function () { selectNode(j); });
+          li(ul, gcol(d, d.nodes[j][1]), d.nodes[j][0] + (other ? ' · ' + d.groups[d.nodes[j][1]] : ''), function () { selectNode(j); });
         });
         help.textContent = 'Nachbarn aus anderen Gruppen tragen den Gruppennamen; ein Klick springt dorthin.';
       }
+    } else if (pg.kind === 'chart') {
+      var ch = CHART[pg.id];
+      ginfo.append(starButton(pg.id, true), el('h3', null, ch.title), el('div', 'm', ch.sub()), infoRows(ch.rows()));
+      ul = null; help.textContent = ch.note || '';
+      if (keep) ginfo.firstChild.focus();
     } else if (pg.kind === 'globe') {
       // Texte wie im Netzwerk-Tab der GUI (Zusammenfassung, dann "Programm → zu Server: IP in Ort" mit Route)
       if (NET.error) ginfo.appendChild(el('div', 'warn', NET.error));

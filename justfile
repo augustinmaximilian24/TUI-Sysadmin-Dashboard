@@ -42,6 +42,10 @@ werkbank:
     cargo build --release -p logsentry-gui
     python3 prototypes/werkbank-3d/werkbank.py
 
+# Festplatten-Stadt neu einlesen (≈ 30 s). Das Ergebnis enthält alle Dateinamen und bleibt lokal.
+werkbank-stadt:
+    python3 prototypes/werkbank-3d/stadt.py
+
 # Werkbank ins Startmenü eintragen (nur für den eigenen Benutzer, ohne sudo).
 werkbank-installieren:
     sed "s|@WERKBANK_DIR@|{{justfile_directory()}}/prototypes/werkbank-3d|" prototypes/werkbank-3d/logsentry-werkbank.desktop > ~/.local/share/applications/logsentry-werkbank.desktop

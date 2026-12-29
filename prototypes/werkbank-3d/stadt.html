@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Festplatten-Stadt</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--bg:#dde4ea;--ink:#1b232b;--soft:#56626d;--pan:#ffffff;--hi:#0a7490}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#09090a;--ink:#f0f2f5;--soft:#a5abb4;--pan:#141518;--hi:#3ddcff}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#09090a;--ink:#f0f2f5;--soft:#a5abb4;--pan:#141518;--hi:#3ddcff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 Ubuntu,"Segoe UI",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:0}
+button,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;text-align:left;border-radius:8px}
+:focus-visible{outline:2px solid var(--hi);outline-offset:1px}
+.pan{box-shadow:0 1px 5px #00000040;position:fixed;background:var(--pan);border-radius:12px;z-index:3}
+#left{left:16px;top:16px;width:290px;max-height:calc(100% - 100px);overflow:auto;padding:16px 8px 8px}
+h1{font-size:26px;line-height:1.1;margin:0 10px 4px;font-weight:600}
+#left p{margin:0 10px 10px;color:var(--soft);font-size:14px}
+#hoods button{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;width:100%;padding:7px 10px;font-size:15px}
+#hoods i{width:14px;height:14px;border-radius:3px}
+button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+#find{right:16px;top:16px;width:340px}
+#q{width:100%;height:44px;border:0;border-radius:12px;background:none;padding:0 16px}
+#q::placeholder{color:var(--soft);opacity:1}
+#hits{max-height:45vh;overflow:auto}#hits button{display:block;width:100%;padding:7px 16px;overflow-wrap:anywhere}
+small{display:block;color:var(--soft);font-size:13px}
+#info{right:16px;top:72px;width:340px;max-height:calc(100% - 160px);overflow:auto;padding:16px 8px 8px;z-index:2}
+#info h2{font-size:20px;line-height:1.2;margin:0 40px 2px 10px;overflow-wrap:anywhere}
+#info p{margin:4px 10px 8px;font-size:15px;overflow-wrap:anywhere}#info b{font-size:26px;font-weight:600}
+#x{position:absolute;right:4px;top:6px;width:44px;height:44px;font-size:24px;text-align:center}
+.act{display:flex;flex-wrap:wrap;gap:6px;margin:0 10px 10px}.act button{background:color-mix(in srgb,var(--ink) 9%,transparent);padding:8px 12px;font-size:14px}
+#kids button{position:relative;display:flex;justify-content:space-between;gap:10px;width:100%;padding:6px 10px 9px;font-size:14px}
+#kids span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#kids span+span{flex:none}
+#kids i{position:absolute;left:10px;bottom:4px;height:3px;border-radius:2px;background:var(--hi)}
+#bar{left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 6px;max-width:calc(100% - 32px);font-size:15px}
+#bar button{height:44px;padding:0 14px;white-space:nowrap}#bar label{display:flex;align-items:center;gap:10px;padding:0 10px;white-space:nowrap}#bar input{width:130px;accent-color:var(--hi)}
+#crumb{left:322px;right:372px;top:16px;background:none;box-shadow:none;pointer-events:none}#crumb button{pointer-events:auto;background:var(--pan);padding:6px 10px;margin:0 4px 4px 0;font-size:14px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#labels{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+#labels div{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;line-height:1.2;text-align:center;padding:2px 7px;border-radius:6px;background:var(--pan);max-width:240px;overflow:hidden;text-overflow:ellipsis}
+#labels .big{font-weight:600;padding:5px 12px;border-radius:9px;max-width:none;box-shadow:0 1px 4px #00000050}
+#labels .big::before{content:'';display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--c);margin-right:.4em}
+#labels .big small{font-weight:400;font-size:14px}
+#tip{pointer-events:none;padding:7px 11px;font-size:14px;max-width:420px;overflow-wrap:anywhere;z-index:5}
+#load{position:fixed;inset:0;display:grid;place-content:center;font-size:20px;z-index:9;background:var(--bg);text-align:center;padding:20px}
+[hidden]{display:none!important}
+/* In der Werkbank (iframe) steht links oben deren Zurück-Knopf, dort ist immer dunkel */
+.innen #left{top:68px;max-height:calc(100% - 152px)}.innen #crumb{top:68px}.innen #theme{display:none}
+@media(max-width:1000px){#crumb{display:none}#left{width:230px}#find,#info{width:270px}}
+@media(max-width:640px){#left{top:68px;width:auto;right:16px;max-height:150px}#left p{display:none}h1{font-size:20px}#find{left:16px;width:auto}#info{left:16px;width:auto;top:auto;bottom:76px;max-height:38vh;z-index:4}#bar label span{display:none}#bar input{width:64px}#bar button{padding:0 8px;white-space:normal;line-height:1.1;font-size:14px}#bar label{padding:0 4px}}
+</style></head><body>
+<canvas id="c" tabindex="0" aria-label="3D-Stadt der Festplatte"></canvas><div id="labels"></div>
+<div class="pan" id="left"><h1>Festplatten-Stadt</h1><p id="sum"></p><div id="hoods"></div></div>
+<div class="pan" id="crumb"></div>
+<div class="pan" id="find"><input id="q" type="search" placeholder="Ordner oder Datei suchen" aria-label="Ordner oder Datei suchen" autocomplete="off"><div id="hits"></div></div>
+<div class="pan" id="info" hidden></div>
+<div class="pan" id="bar"><button id="home">Ganze Stadt</button><button id="up">Ebene höher</button><label><span>Detail</span><input id="lod" type="range" min="0" max="100" value="62" aria-label="Detailgrad"></label><button id="theme">Dunkel</button><button id="help">Hilfe</button></div>
+<div class="pan" id="tip" hidden></div>
+<div id="load">Stadt wird gebaut …</div>
+<script id="data" type="text/plain">/*DATA*/</script>
+<script>
+/*META*/
+{
+const $=s=>document.querySelector(s),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
+const fmt=k=>{const u=['KB','MB','GB','TB'];let i=0;while(k>=1000&&i<3){k/=1024;i++}return k.toLocaleString('de',{maximumFractionDigits:k<10&&i?1:0})+' '+u[i]},num=n=>n.toLocaleString('de')
+const COL=[['#3fb4d6'],['#8d7fe0'],['#6385ab'],['#4fcf9e'],['#4486e0'],['#74d8d6']].map(([h])=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255))
+const css=c=>`rgb(${c.map(v=>v*255|0)})`,sysDark=matchMedia('(prefers-color-scheme:dark)'),root=document.documentElement,calm=matchMedia('(prefers-reduced-motion:reduce)')
+// Hell/Dunkel wie in der Werkbank: data-theme am Wurzelelement, sonst System. Beim Einbetten: index.html#theme=dark
+const store=v=>{try{return v?localStorage.setItem('stadt-theme',v):localStorage.getItem('stadt-theme')}catch{return null}}
+let night=false
+const setTheme=v=>{if(v==='dark'||v==='light')root.dataset.theme=v}
+const readTheme=()=>{night=root.dataset.theme?root.dataset.theme==='dark':sysDark.matches;$('#theme').textContent=night?'Hell':'Dunkel';dirty=true}
+const hashTheme=()=>/theme=(dark|light)/.exec(location.hash)?.[1]
+const innen=parent!==window;document.body.classList.toggle('innen',innen)
+const S=1000,P=.75 // Kantenlänge der Stadt; Flächengewicht = Größe^P, damit kleine Ordner sichtbar bleiben
+let N,kind,depth,own,cnt,names,size,files,dirs,end,par,X,Y,Z,W,D,laid,hue
+const isDir=i=>kind[i]===0||kind[i]===3
+const name=i=>kind[i]===2?(cnt[i]===1?'1 kleinere Datei':`${num(cnt[i])} kleinere Dateien`):i?names[i]:'/'
+const path=i=>{if(!i)return'/';const a=[];for(let j=kind[i]===2?par[i]:i;j>0;j=par[j])a.push(names[j]);return'/'+a.reverse().join('/')}
+const kids=i=>{const a=[];if(isDir(i))for(let c=i+1;c<end[i];c=end[c])a.push(c);return a.sort((a,b)=>size[b]-size[a])}
+
+async function load(){
+ const s=atob($('#data').textContent),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);$('#data').remove()
+ const r=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ N=new DataView(r).getUint32(0,true);own=new Uint32Array(r,4,N);cnt=new Uint32Array(r,4+4*N,N);kind=new Uint8Array(r,4+8*N,N);depth=new Uint8Array(r,4+9*N,N)
+ names=new TextDecoder().decode(new Uint8Array(r,4+10*N)).split('\0')
+ size=Float64Array.from(own);files=Float64Array.from(cnt);dirs=new Uint32Array(N);end=new Uint32Array(N);par=new Int32Array(N).fill(-1);hue=new Uint8Array(N)
+ ;[X,Y,Z,W,D]=Array.from({length:5},()=>new Float64Array(N));laid=new Uint8Array(N)
+ const st=[];for(let i=0;i<N;i++){const d=depth[i];while(st.length>d)end[st.pop()]=i;if(d)par[i]=st[d-1];st.push(i);hue[i]=META.theme[i]?META.theme[i][1]:d?hue[par[i]]:2}
+ while(st.length)end[st.pop()]=N
+ for(let i=N-1;i>0;i--){const p=par[i];size[p]+=size[i];files[p]+=files[i];dirs[p]+=dirs[i]+(isDir(i)?1:0)}
+ W[0]=D[0]=S;X[0]=Z[0]=-S/2
+}
+// Squarified Treemap, erst wenn ein Ordner geöffnet wird
+function layout(i){
+ laid[i]=1;const k=kids(i);if(!k.length)return
+ const m=Math.min(W[i],D[i]),pad=m*.018;let x=X[i]+pad,z=Z[i]+pad,w=W[i]-2*pad,d=D[i]-2*pad;const y=Y[i]+m*.012
+ const wt=k.map(c=>Math.max(size[c],4)**P);let left=wt.reduce((a,b)=>a+b,0),area=w*d/left,a=0
+ while(a<k.length){
+  const s=Math.min(w,d),q=s*s;let sum=wt[a]*area,b=a+1;const mx=sum;let worst=Math.max(q/sum,sum/q)
+  while(b<k.length){const v=wt[b]*area,t=sum+v,r=Math.max(q*mx/(t*t),t*t/(q*v));if(r>worst)break;worst=r;sum=t;b++}
+  const th=sum/s;let o=0
+  for(let j=a;j<b;j++){const c=k[j],l=wt[j]*area/th;if(w<d){X[c]=x+o;Z[c]=z;W[c]=l;D[c]=th}else{X[c]=x;Z[c]=z+o;W[c]=th;D[c]=l}
+   const g=Math.min(W[c],D[c])*(isDir(c)?.03:.07);X[c]+=g;Z[c]+=g;W[c]-=2*g;D[c]-=2*g;Y[c]=y;o+=l}
+  if(w<d){z+=th;d-=th}else{x+=th;w-=th}a=b}
+}
+const high=i=>Math.min(3.2*Math.min(W[i],D[i]),430*(Math.max(size[i],4)/size[0])**.42)
+// Im Fokus: alles außerhalb des gewählten Abschnitts wird flach, damit kein Nachbarhaus die Sicht verstellt
+let focus=0,cap=0
+const outside=i=>focus>0&&(i<focus||i>=end[focus])
+const tall=i=>outside(i)?Math.min(high(i),cap):high(i)
+const setFocus=i=>{focus=i;cap=isDir(i)&&end[i]>i+1?Math.min(W[i],D[i])*.05:high(i)*.25}
+const place=i=>{const a=[];for(let j=par[i];j>=0;j=par[j])a.push(j);for(const j of a.reverse())if(!laid[j])layout(j)}
+
+// ---------- WebGL ----------
+const cv=$('#c'),gl=cv.getContext('webgl2',{antialias:true,stencil:true});if(!gl){$('#load').textContent='Dieser Browser hat kein WebGL 2.';throw 0}
+const prog=(v,f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\nprecision highp float;'+s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
+ ;['v','n','p','s','c'].forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);return p}
+const IN='in vec3 v,n,p,s;in vec4 c;uniform mat4 m;uniform vec3 eye;'
+const box=prog(IN+`out vec3 col,q,sz,nn;out float ds,house;void main(){vec3 w=p+v*s;gl_Position=m*vec4(w,1);col=c.rgb;q=v*s;sz=s;nn=n;house=c.a;ds=distance(w,eye);}`,
+`in vec3 col,q,sz,nn;in float ds,house;uniform vec3 bg;uniform vec2 fog;uniform float night;out vec4 o;void main(){
+ float l=nn.y>.5?1.04:nn.x>.5?.74:nn.x<-.5?.94:nn.z>.5?.87:.8;vec3 k=col*l;
+ if(house>.5){float m=min(sz.x,sz.z);
+  if(nn.y>.5){vec2 e=min(q.xz,sz.xz-q.xz);float w=fwidth(e.x)+fwidth(e.y),r=min(e.x,e.y);k*=mix(1.05,.93,smoothstep(m*.05-w,m*.05+w,r));} // Dachrand
+  else{k*=mix(.9,1.,smoothstep(0.,.25,q.y/sz.y));vec2 u=vec2(abs(nn.x)>.5?q.z:q.x,q.y),s=vec2(abs(nn.x)>.5?sz.z:sz.x,sz.y),n=max(floor(s/(m*vec2(.22,.27))),1.),g=u/s*n,f=abs(fract(g)-.5),w=fwidth(g);
+   vec2 a=1.-smoothstep(vec2(.2,.27)-w*.5,vec2(.2,.27)+w*.5,f);float lit=night*step(.62,fract(sin(dot(floor(g),vec2(12.99,78.23))+col.r*91.)*43758.5));k=mix(k,mix(vec3(.33,.38,.4)*(l+.1)*(1.-.55*night),vec3(.66,.9,1.),lit),a.x*a.y*mix(.6,.8,lit)*(1.-smoothstep(.15,.4,max(w.x,w.y))));} // Fenster, in der Ferne ausgeblendet
+ }
+ o=vec4(mix(k,bg,smoothstep(fog.x,fog.y,ds)),1);}`)
+const shade=prog(IN+`void main(){vec3 w=p+vec3(v.x*s.x,0,v.z*s.z)+v.y*s.y*vec3(.42,0,.26);w.y+=distance(w,eye)*.00006;gl_Position=c.a>.5?m*vec4(w,1):vec4(2,2,2,1);}`,`out vec4 o;void main(){o=vec4(.02,.05,.08,.24);}`)
+const U=p=>Object.fromEntries(['m','eye','bg','fog','night'].map(k=>[k,gl.getUniformLocation(p,k)])),ub=U(box),us=U(shade)
+const geo=[];for(let a=0;a<3;a++)for(const g of[0,1]){const f=(u,w)=>{const v=[0,0,0],n=[0,0,0];v[a]=g;v[(a+1)%3]=u;v[(a+2)%3]=w;n[a]=g*2-1;geo.push(...v,...n)};for(const[u,w]of[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])f(u,w)}
+const MAX=90000,F=7,inst=new ArrayBuffer(MAX*28),fi=new Float32Array(inst),bi=new Uint8Array(inst),ids=new Uint32Array(MAX);let used=0
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(geo),gl.STATIC_DRAW)
+for(const i of[0,1]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12)}
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,inst.byteLength,gl.DYNAMIC_DRAW)
+;[[2,3,gl.FLOAT,0],[3,3,gl.FLOAT,12],[4,4,gl.UNSIGNED_BYTE,24]].forEach(([i,n,t,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,t,t!==gl.FLOAT,28,o);gl.vertexAttribDivisor(i,1)})
+
+// ---------- Kamera: alles relativ zum Blickpunkt, damit auch die tiefsten Ordner genau bleiben ----------
+const cam={x:0,y:0,z:0,d:1500,a:.72,e:.72},FOV=.7;let vw,vh,foc,ex,ey,ez,M,R,Up,Fw,dirty=true,sel=-1,hot=-1,open=[],labs=[]
+const clampE=()=>cam.e=Math.min(1.5,Math.max(.12,cam.e))
+function view(){
+ const ce=Math.cos(cam.e),se=Math.sin(cam.e),ca=Math.cos(cam.a),sa=Math.sin(cam.a);ex=cam.d*ce*sa;ey=cam.d*se;ez=cam.d*ce*ca
+ Fw=[-ce*sa,-se,-ce*ca];R=[ca,0,-sa];Up=[-se*sa,ce,-se*ca];const n=cam.d*.02,f=cam.d*3000,t=1/Math.tan(FOV/2),A=vh/vw;foc=vh*t/2
+ const T=-(R[0]*ex+R[2]*ez),V=-(Up[0]*ex+Up[1]*ey+Up[2]*ez),G=Fw[0]*ex+Fw[1]*ey+Fw[2]*ez,q=(f+n)/(f-n),r=2*f*n/(f-n)
+ M=[R[0]*t*A,Up[0]*t,q*Fw[0],Fw[0],R[1]*t*A,Up[1]*t,q*Fw[1],Fw[1],R[2]*t*A,Up[2]*t,q*Fw[2],Fw[2],T*t*A,V*t,-q*G-r,-G]}
+const proj=(x,y,z)=>{x-=cam.x+ex;y-=cam.y+ey;z-=cam.z+ez;const w=x*Fw[0]+y*Fw[1]+z*Fw[2];return[vw/2+foc*(x*R[0]+z*R[2])/w,vh/2-foc*(x*Up[0]+y*Up[1]+z*Up[2])/w,w]}
+function put(i,h,isPlate){
+ const o=used*F,s=Math.min(W[i],D[i]);ids[used++]=i;fi[o]=X[i]-cam.x;fi[o+1]=Y[i]-cam.y;fi[o+2]=Z[i]-cam.z;fi[o+3]=W[i];fi[o+4]=h;fi[o+5]=D[i]
+ let c=night?COL[hue[i]].map(v=>v*.74):COL[hue[i]],k=isPlate?.86-.06*(depth[i]%3):((i*2654435761>>>0)%100)/100*.2+(kind[i]===2?.28:0);const to=night?(isPlate?[.075,.085,.1]:outside(i)?[.12,.135,.155]:[.72,.8,.86]):isPlate?[.88,.91,.94]:[1,1,1]
+ if(kind[i]===3)c=[.5,.5,.5]
+ if(outside(i)&&!isPlate)k=.62+k*.3
+ if(i===sel)c=night?[.9,.98,1]:[.04,.45,.56],k=isPlate?.45:0;else if(i===hot)k=Math.min(.8,k+.25)
+ const b=used*28-4;for(let j=0;j<3;j++)bi[b+j]=255*(c[j]+(to[j]-c[j])*k);bi[b+3]=isPlate?0:255}
+function collect(){ // Breitensuche: Ordner öffnen, solange sie groß genug im Bild sind
+ used=0;open=[];const T=9*(26**(1-$('#lod').value/100)),q=[0],tw=Math.hypot(1,vw/vh)*Math.tan(FOV/2),cw=Math.hypot(1,tw)
+ for(let h=0;h<q.length&&used<MAX;h++){const i=q[h],w=W[i],d=D[i],H=tall(i),r=Math.hypot(w,d,H)/2,x=X[i]+w/2-cam.x-ex,y=Y[i]+H/2-cam.y-ey,z=Z[i]+d/2-cam.z-ez
+  const f=x*Fw[0]+y*Fw[1]+z*Fw[2];if(f<-r)continue
+  const L2=x*x+y*y+z*z;if(Math.sqrt(Math.max(0,L2-f*f))-f*tw>r*cw)continue
+  const near=Math.max(Math.sqrt(L2)-r,cam.d*.02);if(near>cam.d*40&&i)continue
+  const px=Math.sqrt(w*d)*foc/Math.max(Math.sqrt(L2),r);if(px<.8)continue
+  if(isDir(i)&&end[i]>i+1&&(i===0||px>T)){if(!laid[i])layout(i);put(i,Math.min(w,d)*.012,true);open.push(i);for(let c=i+1;c<end[i];c=end[c])q.push(c)}
+  else put(i,H,false)}
+}
+function lift(){let up=0;for(let j=0;j<used;j++){const o=j*F;if(ex>fi[o]&&ex<fi[o]+fi[o+3]&&ez>fi[o+2]&&ez<fi[o+2]+fi[o+5]&&ey>fi[o+1]-cam.d*.03&&ey<fi[o+1]+fi[o+4]+cam.d*.03)up=Math.max(up,fi[o+1]+fi[o+4]+cam.d*.04-ey)}cam.y+=up;return up>0}
+function draw(){
+ const r=Math.min(devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;if(cv.width!==Math.round(vw*r)||cv.height!==Math.round(vh*r)){cv.width=Math.round(vw*r);cv.height=Math.round(vh*r)}
+ view();collect();if(!fly&&lift()){view();collect()}const bg=night?[.035,.035,.039]:[.867,.894,.918],e=[ex,ey,ez]
+ gl.viewport(0,0,cv.width,cv.height);gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL)
+ gl.bufferSubData(gl.ARRAY_BUFFER,0,bi,0,used*28)
+ gl.useProgram(box);gl.uniformMatrix4fv(ub.m,false,M);gl.uniform3fv(ub.eye,e);gl.uniform3fv(ub.bg,bg);gl.uniform1f(ub.night,night?1:0);gl.uniform2f(ub.fog,cam.d*8,cam.d*36);gl.drawArraysInstanced(gl.TRIANGLES,0,36,used)
+ gl.useProgram(shade);gl.uniformMatrix4fv(us.m,false,M);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,255);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);gl.depthMask(false)
+ gl.drawArraysInstanced(gl.TRIANGLES,0,36,used);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);labels()
+}
+// ---------- Beschriftung: große Überpunkte zuerst, dann was groß genug im Bild ist ----------
+let hoods=[],tags=[];const pool=[]
+function labels(){
+ tags=[];const cand=[],hs=new Set(hoods),opened=new Set(open)
+ const add=(i,big)=>{if(!W[i])return;const t=opened.has(i)?0:tall(i),p=proj(X[i]+W[i]/2,Y[i]+t,Z[i]+D[i]/2);if(p[2]<cam.d*.03||p[2]>cam.d*12)return;const px=Math.sqrt(W[i]*D[i])*foc/p[2]
+  if(px>(big?16:64)&&px<vw*1.6&&p[0]>0&&p[0]<vw&&p[1]>20&&p[1]<vh)cand.push({i,big,px,x:p[0],y:p[1]-(big?18:8)})}
+ for(const i of hoods)add(i,true);for(let j=0;j<used;j++)if(!hs.has(ids[j])&&ids[j]&&(ids[j]===sel||kind[ids[j]]!==2))add(ids[j],false)
+ cand.sort((a,b)=>(b.i===sel)-(a.i===sel)||b.big-a.big||b.px-a.px);const took=[];let n=0
+ for(const c of cand){if(n>=46)break
+  const fs=c.big?Math.min(27,Math.max(16,11+c.px/22)):13,nm=c.big?META.theme[c.i]?.[0]||names[c.i]:names[c.i],w=c.big?Math.max(nm.length*fs*.56+fs,100)+26:Math.min(240,nm.length*7.2+16),h=c.big?fs*1.2+34:20,x=c.x-w/2,y=c.y-h
+  if(took.some(t=>x<t[0]+t[2]+3&&x+w+3>t[0]&&y<t[1]+t[3]+3&&y+h+3>t[1]))continue;took.push([x,y,w,h]);tags.push([x,y,w,h,c.i])
+  const e=pool[n]||(pool[n]=$('#labels').appendChild(el('div')));n++
+  const key=c.i+'|'+c.big+'|'+(c.i===sel);if(e.key!==key){e.key=key;e.className=c.big?'big':'';e.replaceChildren(nm,...(c.big?[el('small',{textContent:fmt(size[c.i])})]:[]));e.style.setProperty('--c',css(COL[hue[c.i]]))}
+  e.style.fontSize=fs+'px';e.style.transform=`translate(${c.x}px,${c.y}px) translate(-50%,-100%)`;e.hidden=false}
+ for(;n<pool.length;n++)pool[n].hidden=true
+}
+// ---------- Treffer ----------
+const ray=(mx,my)=>{const a=(mx-vw/2)/foc,b=(vh/2-my)/foc;return[0,1,2].map(k=>Fw[k]+R[k]*a+Up[k]*b)}
+let hitT=0
+function pick(mx,my){const d=ray(mx,my),o=[ex,ey,ez];let best=1e99,hit=-1
+ for(let j=0;j<used;j++){const k=j*F;let a=0,b=best;for(let c=0;c<3&&a<=b;c++){let t=(fi[k+c]-o[c])/d[c],u=(fi[k+c]+fi[k+3+c]-o[c])/d[c];if(t>u)[t,u]=[u,t];if(t>a)a=t;if(u<b)b=u}
+  if(a<=b&&a<best){best=a;hit=ids[j]}}hitT=best;return hit}
+const ground=(mx,my)=>{const d=ray(mx,my);if(d[1]>-.04)return null;const t=-ey/d[1];return[ex+d[0]*t,ez+d[2]*t]}
+// ---------- Flug ----------
+let fly=null
+const whole=()=>({x:35,y:0,z:35,d:1900*Math.max(1,1.2*innerHeight/innerWidth),a:.72,e:.72})
+const IDLE=6000;let touched=0 // ms ohne Eingabe, bis die Stadt ohne Auswahl in die Grundstellung zurückkehrt
+const away=()=>{const w=whole();return Math.abs(cam.d/w.d-1)>.01||['x','y','z','a','e'].some(k=>Math.abs(cam[k]-w[k])>.01)}
+function goTo(i){$('#tip').hidden=true;hot=-1;place(i);if(isDir(i)&&!laid[i])layout(i);const s=Math.max(W[i],D[i]),k=kids(i),h=k.length?Math.max(...k.slice(0,50).map(high)):high(i),t=i?{x:X[i]+W[i]/2,y:Y[i]+h*.3,z:Z[i]+D[i]/2,d:Math.max(s*2.1,h*2.6)*Math.max(1,1.1*innerHeight/innerWidth)}:whole()
+ const f={...cam},L=Math.hypot(t.x-f.x,t.z-f.z);setFocus(i);f.a=t.a===undefined?f.a:t.a+Math.atan2(Math.sin(f.a-t.a),Math.cos(f.a-t.a));t.a??=f.a;t.e??=Math.max(f.e,.8);fly={f,t,t0:performance.now(),ms:calm.matches?1:1100+Math.min(1500,260*Math.abs(Math.log(t.d/f.d))),b:Math.log(Math.max(1,L/Math.max(t.d,f.d)))};dirty=true}
+function step(now){const{f,t,t0,ms,b}=fly,u=Math.min(1,(now-t0)/ms),e=u*u*(3-2*u),r=t.d/f.d
+ cam.d=f.d*r**e*Math.exp(b*4*e*(1-e));const k=Math.abs(r-1)>.05&&b<.7?(r**e-1)/(r-1):e;for(const a of'xyz')cam[a]=f[a]+(t[a]-f[a])*k
+ cam.e=f.e+(t.e-f.e)*e;cam.a=f.a+(t.a-f.a)*e;if(u===1){Object.assign(cam,t);fly=null}dirty=true}
+function select(i,go){sel=i;info();if(i<0)goTo(0);else if(go)goTo(i);dirty=true}
+function info(){const b=$('#info');b.hidden=sel<0;crumb();if(sel<0)return;const i=sel,k=kids(i),top=k.slice(0,60),mx=k.length?size[k[0]]:1
+ b.replaceChildren(el('button',{id:'x',textContent:'×',ariaLabel:'Schließen',onclick:()=>select(-1)}),el('h2',{textContent:META.theme[i]?.[0]||name(i)}),el('p',{},el('b',{textContent:fmt(size[i])}),` ${size[i]/size[0]<1e-4?'unter 0,01':(100*size[i]/size[0]).toLocaleString('de',{maximumFractionDigits:2})} % der Stadt`),
+ el('p',{textContent:path(i)}),el('p',{textContent:kind[i]===3?'Ohne Root-Rechte nicht lesbar, Größe unbekannt.':isDir(i)?`${num(dirs[i])} Unterordner, ${num(files[i])} Dateien`:kind[i]===2?`Jede kleiner als ${META.big} KB`:'Datei'}),
+ el('div',{className:'act'},el('button',{textContent:'Hinfliegen',onclick:()=>goTo(i)}),el('button',{textContent:'Pfad kopieren',onclick:e=>navigator.clipboard.writeText(path(i)).then(()=>e.target.textContent='Kopiert',()=>e.target.textContent='Nicht möglich')})),
+ el('div',{id:'kids'},...top.map(c=>{const g=el('i');g.style.width=`calc(${100*size[c]/mx}% - 20px)`;return el('button',{onclick:()=>select(c,true),title:name(c)},el('span',{textContent:name(c)+(isDir(c)?'/':'')}),el('span',{textContent:fmt(size[c])}),g)}),
+ ...(k.length>60?[el('p',{textContent:`und ${num(k.length-60)} weitere, in der Stadt sichtbar`})]:[])));b.scrollTop=0}
+function crumb(){const a=[];for(let j=sel;j>=0;j=par[j])a.unshift(j);$('#crumb').replaceChildren(...a.map(j=>el('button',{textContent:name(j),onclick:()=>select(j,true)})))}
+// ---------- Bedienung ----------
+const pts=new Map();let moved=0,mouse=null,gap=0
+const pan=(dx,dy)=>{const k=cam.d/foc;cam.x-=k*(dx*R[0]+dy*Math.sin(cam.a)/Math.max(.35,Math.sin(cam.e)));cam.z-=k*(dx*R[2]+dy*Math.cos(cam.a)/Math.max(.35,Math.sin(cam.e)));for(const a of'xz')cam[a]=Math.max(-S*.7,Math.min(S*.7,cam[a]))}
+function zoom(f,mx,my){ // auf die getroffene Oberfläche zu, so kann die Kamera nicht hindurchfallen
+ const h=pick(mx,my),v=ray(mx,my);let p=null,min=1e-7
+ if(h>=0){p=v.map((c,k)=>[ex,ey,ez][k]+c*hitT);min=Math.min(W[h],D[h])*(laid[h]?.06:.5)}else{const g=ground(mx,my);if(g&&Math.hypot(...g)<cam.d*4)p=[g[0],0,g[1]]}
+ const d=Math.min(3200,f<1?Math.min(cam.d,Math.max(min,cam.d*f)):cam.d*f);f=d/cam.d
+ if(p){cam.x+=p[0]*(1-f);cam.y+=p[1]*(1-f);cam.z+=p[2]*(1-f)}cam.d=d;cam.y=Math.max(0,cam.y);if(f>1&&d>600)cam.y*=.7;if(focus&&f>1&&d>7*Math.max(W[focus],D[focus],high(focus)))focus=0;fly=null;dirty=true
+ if(f<1){view();collect();if(pick(vw/2,vh/2)>=0&&hitT>cam.d){const k=hitT-cam.d;cam.x+=Fw[0]*k;cam.y+=Fw[1]*k;cam.z+=Fw[2]*k;cam.d=hitT}}} // Drehpunkt auf das legen, was in der Bildmitte liegt
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)moved=0;gap=0;fly=null})
+cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);mouse=e.pointerType==='mouse'?[e.clientX,e.clientY]:null;if(!p){dirtyHover=true;return}
+ const dx=e.clientX-p[0],dy=e.clientY-p[1];moved+=Math.abs(dx)+Math.abs(dy);pts.set(e.pointerId,[e.clientX,e.clientY])
+ if(pts.size===2){const[a,b]=[...pts.values()],g=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(gap/g,(a[0]+b[0])/2,(a[1]+b[1])/2);gap=g;cam.a-=dx*.003;cam.e+=dy*.003;clampE()}
+ else if(e.buttons&2||e.buttons&4||e.shiftKey){cam.a-=dx*.006;cam.e+=dy*.005;clampE()}else pan(dx,dy);dirty=true})
+let dirtyHover=false
+let last=0
+const inside=(a,i)=>i>=a&&i<end[a]
+function enter(i){ // eine Ebene tiefer Richtung Treffer; Durchgangsordner mit nur einem nennenswerten Inhalt überspringen
+ const h=hoods.find(h=>inside(h,i));let a=sel>0&&inside(sel,i)?sel:-1
+ if(a<0||(h!==undefined&&!inside(h,a)))return select(h??i,true)
+ while(a!==i){let c=a+1;while(!inside(c,i))c=end[c];a=c;if(!isDir(a)||kids(a).every(k=>size[k]<size[a]*.95))break}
+ select(a,true)}
+const drop=e=>{const had=pts.delete(e.pointerId);if(had&&e.type==='pointerup'&&moved<6&&!pts.size&&e.button===0){const now=performance.now();if(now-last<350)return;last=now;const x=e.clientX,y=e.clientY,g=tags.find(t=>x>=t[0]&&x<=t[0]+t[2]&&y>=t[1]&&y<=t[1]+t[3]);if(g)return select(g[4],true);const i=pick(x,y);if(i>=0)enter(i);else select(-1)}}
+cv.addEventListener('pointerup',drop);cv.addEventListener('pointercancel',drop);cv.addEventListener('pointerleave',()=>{mouse=null;hot=-1;$('#tip').hidden=true;dirty=true})
+cv.addEventListener('contextmenu',e=>e.preventDefault())
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(Math.max(-1,Math.min(1,e.deltaY*(e.deltaMode?.05:.0016)))),e.clientX,e.clientY)},{passive:false})
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];if(k)e.shiftKey?(cam.a+=k[0]*.003,cam.e+=k[1]*.002,clampE()):pan(...k);else if(e.key==='+')zoom(.8,vw/2,vh/2);else if(e.key==='-')zoom(1.25,vw/2,vh/2);else if(e.key==='Escape'){if(innen&&sel<0)parent.postMessage('werkbank-zurueck','*');else select(-1);return}else return;e.preventDefault();fly=null;dirty=true})
+const up=()=>{sel>0?select(par[sel],true):select(0,true)}
+$('#home').onclick=()=>select(-1);$('#up').onclick=up;$('#lod').oninput=()=>dirty=true
+$('#help').onclick=()=>{sel=-1;$('#info').hidden=false;$('#info').replaceChildren(el('button',{id:'x',textContent:'×',ariaLabel:'Schließen',onclick:()=>select(-1)}),el('h2',{textContent:'So liest du die Stadt'}),
+ ...['Jedes Gebäude ist ein Ordner oder eine Datei. Je größer, desto breiter und höher. Die Skala ist gestaucht: Zehnmal so groß heißt etwa 2,6-mal so hoch, sonst wären kleine Ordner unsichtbar. Genaue Größen stehen im Hinweis.','Kommst du näher, öffnet sich ein Ordner zur Platte und zeigt seinen Inhalt, bis zum letzten Unterordner. Der Regler „Detail“ bestimmt, wie früh das passiert.',`Dateien unter ${META.big} KB stehen je Ordner als ein gemeinsames blasses Haus.`,'Ziehen: verschieben. Rechte Taste ziehen: drehen. Mausrad: zoomen. Klick auf ein Viertel, Gebäude oder Schild: hineinzoomen, jeder weitere Klick geht eine Ebene tiefer. „Ebene höher“ führt zurück.','Ist nichts ausgewählt, dreht sich die Stadt nach 6 Sekunden ohne Eingabe in die Grundstellung zurück. Ein Klick neben die Stadt, Esc oder × hebt die Auswahl auf.'].map(t=>el('p',{textContent:t})))}
+let timer;$('#q').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{const s=$('#q').value.trim().toLowerCase(),r=[];if(s.length>1)for(let i=1;i<N;i++)if(kind[i]!==2&&names[i].toLowerCase().includes(s))r.push(i)
+ const rank=i=>names[i].toLowerCase()===s?1:0;r.sort((a,b)=>rank(b)-rank(a)||size[b]-size[a])
+ $('#hits').replaceChildren(...(s.length>1?[el('p',{textContent:`${num(r.length)} Treffer`,style:'margin:4px 16px;font-size:14px'})]:[]),...r.slice(0,40).map(i=>el('button',{onclick:()=>{$('#hits').replaceChildren();select(i,true)}},names[i]+(isDir(i)?'/':''),el('small',{textContent:fmt(size[i])+' · '+path(i)}))))},180)}
+$('#theme').onclick=()=>{const v=night?'light':'dark';store(v);setTheme(v)}
+setTheme(hashTheme()||store());readTheme();new MutationObserver(readTheme).observe(root,{attributes:true,attributeFilter:['data-theme']});sysDark.addEventListener('change',readTheme);addEventListener('hashchange',()=>setTheme(hashTheme()))
+addEventListener('resize',()=>dirty=true)
+for(const e of['pointermove','pointerdown','wheel','keydown','input'])addEventListener(e,()=>touched=performance.now(),{capture:true,passive:true})
+function frame(now){if(fly)step(now);else if(sel<0&&!pts.size&&now-touched>IDLE&&away())goTo(0)
+ if(dirtyHover&&mouse&&!fly&&!pts.size){const h=pick(...mouse);if(h!==hot){hot=h;dirty=true}const t=$('#tip');t.hidden=h<0;if(h>=0){t.replaceChildren(el('strong',{textContent:name(h)}),' '+fmt(size[h]),el('small',{textContent:path(h)}));t.style.left=Math.max(8,Math.min(mouse[0]+16,vw-t.offsetWidth-8))+'px';t.style.top=Math.min(mouse[1]+18,vh-t.offsetHeight-8)+'px'}}
+ dirtyHover=false;if(dirty){dirty=false;draw()}requestAnimationFrame(frame)}
+load().then(()=>{
+ // Überpunkte: benannte Viertel plus alles ab 0,3 % der Stadt auf den obersten Ebenen; reine Durchgangsordner (home, max) auslassen
+ const big=[0];const out=[];while(big.length){const i=big.pop();for(const c of kids(i))if(isDir(c)){if(size[c]>size[0]*.6)big.push(c);else if(META.theme[c]||size[c]>size[0]*.003)out.push(c)}}
+ hoods=out.sort((a,b)=>size[b]-size[a]);hoods.forEach(place)
+ $('#sum').textContent=`${fmt(META.used)} belegt, ${fmt(META.free)} frei. ${num(dirs[0]+1)} Ordner, ${num(files[0])} Dateien und Links. Stand ${META.date}.`
+ $('#hoods').append(...hoods.map(i=>{const c=el('i');c.style.background=css(COL[hue[i]]);return el('button',{title:path(i),onclick:()=>select(i,true)},c,el('span',{textContent:META.theme[i]?.[0]||names[i]}),el('span',{textContent:fmt(size[i])}))}))
+ Object.assign(cam,whole());window.city={cam,select,goTo,kids,path,get N(){return N},get used(){return used},get fly(){return fly},depth,size,W,D,X,Z,laid,par,isDir,place,layout,draw,pick,redraw(){dirty=true}}
+ draw() // vor der ersten Mausbewegung: pick() braucht die Kamerawerte, sonst bricht die Zeichenschleife ab und die Stadt bleibt leer
+ $('#load').remove();requestAnimationFrame(frame)}).catch(e=>{$('#load').textContent='Fehler beim Laden: '+e.message;throw e})
+}
+</script></body></html>

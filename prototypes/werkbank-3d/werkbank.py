@@ -21,41 +21,12 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import Gdk, GLib, Gtk, WebKit2  # noqa: E402
 
+from graphen import load_all  # noqa: E402
+
 # Muss zur StartupWMClass der .desktop-Datei passen, damit die Taskleiste das Fenster dem Starter zuordnet.
 GLib.set_prgname("logsentry-werkbank")
 Gdk.set_program_class("logsentry-werkbank")
 page = Path(__file__).resolve().with_name("index.html")
-
-# Dieselben Dateien wie die Graph-Tabs der GUI (Defaults aus core/src/config.rs). Sie werden nur zur Laufzeit
-# eingespielt und landen nie im Repo; fehlt eine Datei, zeigt die Seite Beispieldaten.
-GRAPHS = {
-    "kg": "~/.claude/activity-log/graphify-out/graph.json",
-    "home": "~/.local/share/homegraph/graph.json",
-}
-
-
-def load_graph(path):
-    """Liest eine graph.json (NetworkX node_link_data) und verdichtet sie auf das Format der Seite."""
-    try:
-        g = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        print(f"Graph nicht geladen ({path}): {e}", file=sys.stderr)
-        return None
-    groups, group_idx, ids, nodes = [], {}, {}, []
-    for n in g.get("nodes", []):
-        name = str(n.get("community_name") or n.get("community") or "ohne Gruppe")
-        if name not in group_idx:
-            group_idx[name] = len(groups)
-            groups.append(name)
-        ids[n["id"]] = len(nodes)
-        nodes.append([str(n.get("label") or n["id"]), group_idx[name]])
-    links = [
-        [ids[l["source"]], ids[l["target"]], int(l.get("confidence") == "EXTRACTED")]
-        for l in g.get("links", [])
-        if l.get("source") in ids and l.get("target") in ids
-    ]
-    return {"groups": groups, "nodes": nodes, "links": links}
-
 
 # Tastenbilder des aktiven OpenDeck-Profils für das Tastenfeld auf dem Tisch, ebenfalls nur zur Laufzeit.
 OPENDECK = Path("~/.var/app/me.amankhanna.opendeck/config/opendeck").expanduser()
@@ -95,11 +66,42 @@ def load_pad():
         return None
 
 
-graphs = {k: v for k, v in ((k, load_graph(p)) for k, p in GRAPHS.items()) if v}
+# Festplatten-Stadt: von stadt.py gebaut (just werkbank-stadt). Enthält alle Dateinamen der Platte, daher nie im Repo.
+STADT = Path("~/.local/share/logsentry/festplatten-stadt.html").expanduser()
+
+
+def load_stadt():
+    """Adresse der Stadt und Größen der Viertel für die Kachel, oder None (dann fehlt die Kachel)."""
+    try:
+        info = json.loads(STADT.with_suffix(".json").read_text(encoding="utf-8"))
+        return {**info, "url": STADT.as_uri()} if STADT.is_file() else None
+    except (OSError, ValueError) as e:
+        print(f"Festplatten-Stadt nicht geladen (just werkbank-stadt baut sie): {e}", file=sys.stderr)
+        return None
+
+
+# Kern und Schale: ausführliche 3D-Seite aus Wissensgraph und Home-Graph, ebenfalls nur lokal.
+KERN = Path("~/wissensgraph-3d/index.html").expanduser()
+
+
+def load_kern():
+    """Adresse, Kennzahlen und Vorschaubild der 3D-Seite, oder None (dann zeigt die Seite ihre einfache Darstellung)."""
+    try:
+        info = json.loads(KERN.with_suffix(".json").read_text(encoding="utf-8"))
+        img = KERN.with_name("vorschau.jpg")
+        data = "data:image/jpeg;base64," + base64.b64encode(img.read_bytes()).decode() if img.is_file() else None
+        return {**info, "url": KERN.as_uri(), "img": data} if KERN.is_file() else None
+    except (OSError, ValueError) as e:
+        print(f"Kern und Schale (3D) nicht geladen: {e}", file=sys.stderr)
+        return None
+
+
 content = WebKit2.UserContentManager()
 content.add_script(WebKit2.UserScript.new(
-    "window.WERKBANK_GRAPHS = " + json.dumps(graphs, ensure_ascii=False) + ";"
+    "window.WERKBANK_GRAPHS = " + json.dumps(load_all(), ensure_ascii=False) + ";"
     "window.WERKBANK_DECK = " + json.dumps(load_deck(), ensure_ascii=False) + ";"
+    "window.WERKBANK_STADT = " + json.dumps(load_stadt(), ensure_ascii=False) + ";"
+    "window.WERKBANK_KERN = " + json.dumps(load_kern(), ensure_ascii=False) + ";"
     "window.WERKBANK_PAD = " + json.dumps(load_pad()) + ";",
     WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
 

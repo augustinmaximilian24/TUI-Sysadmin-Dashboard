@@ -57,7 +57,24 @@ Die drei Bildschirme folgen dem Stil der GUI (`gui/src/theme.rs`) und sind
 immer dunkel wie die App. Ein Klick auf einen Bildschirminhalt öffnet eine
 Detailseite in der Werkbank (statt eigener Tabs), Esc führt zurück:
 
-- **34"**: Wissensgraph und Home-Übersicht. Wie in der GUI zuerst nur die
+- **34"**: die Favoriten aus dem Reiter „Graphen“ (höchstens zwei nebeneinander,
+  ein einzelner füllt den Bildschirm; gespeichert im `localStorage`). Der Reiter
+  zeigt alle Graphen und Diagramme als Kacheln, der Stern wählt die Favoriten.
+  Ein neues Diagramm ist ein Eintrag im Katalog `CHART` in `index.html`.
+- **Ablauf von logsentry**: das 3D-Modell aus `docs/ablauf-3d.html`, als eigene
+  Seite eingebettet (`page` im Katalog). Die Datei läuft auch allein im Browser.
+- **Festplatten-Stadt**: die Linux-Platte als 3D-Stadt, jeder Ordner und jede
+  Datei ab 256 KB ein Gebäude nach Größe, bis zum letzten Unterordner (öffnet
+  sich beim Heranzoomen). `just werkbank-stadt` liest die Platte neu ein
+  (≈ 30 s, ohne Root) und baut aus `stadt.html` die Seite
+  `~/.local/share/logsentry/festplatten-stadt.html`. Sie enthält alle Dateinamen
+  und liegt nie im Repo; ohne sie fehlt die Kachel. Eigene Viertelnamen stehen
+  in `festplatten-stadt-viertel.json` daneben.
+- **Kern und Schale**: Wissensgraph und Home-Graph in einem. Liegt unter
+  `~/wissensgraph-3d/` eine gebaute 3D-Seite (nur lokal), öffnet sich diese;
+  sonst erscheint die einfache Darstellung der Werkbank. Deren Brücken bildet
+  `find_bridges` in `graphen.py` (gleicher Name, Quelldatei, Tagesprotokoll).
+- **Wissensgraph und Home-Übersicht**: Wie in der GUI zuerst nur die
   Gruppen als große Punkte mit zusammengefassten Kanten; Klick auf eine Gruppe
   fächert ihre Knoten auf, Klick auf einen Knoten zeigt seine Nachbarn. Die
   `graph.json` von graphify und homegraph liest `werkbank.py` beim Start und

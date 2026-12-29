@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>logsentry in 3D</title>
+<style>
+/* Farben aus gui/src/theme.rs */
+:root{color-scheme:dark;--bg:#09090a;--panel:#141518e8;--line:#ffffff1f;--ink:#f0f2f5;--mute:#a6adb8;--a:#3ddcff;--i:#3ddcff;--w:#ffc24d;--c:#ff5d7a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Ubuntu Sans",Ubuntu,"Segoe UI",system-ui,sans-serif}
+canvas{position:fixed;inset:0;display:block;touch-action:none}
+button,input{font:inherit;color:inherit}
+button{flex:none;cursor:pointer;border:0;background:none;min-height:44px;padding:8px 16px;border-radius:99px;font-weight:500}
+button:hover{background:#ffffff1c}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.glas{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#top{position:fixed;left:22px;right:22px;top:18px;display:flex;gap:12px;align-items:center;pointer-events:none;z-index:3}
+#top>*{pointer-events:auto}
+h1{font-size:22px;font-weight:600;margin:0 auto 0 0;letter-spacing:-.01em;text-shadow:0 0 12px #000}
+.seg{display:flex;border-radius:99px;padding:3px}
+[aria-pressed=true]{background:var(--ink);color:#09090a}[aria-pressed=true]:hover{background:#fff}
+#lab{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+#lab button{position:absolute;left:0;top:0;min-height:28px;padding:2px 10px;font-size:13.5px;white-space:nowrap;pointer-events:auto;background:#141518d9;border:1px solid var(--line)}
+#lab button:hover{border-color:var(--a)}
+#lab .p{border:1px dashed #ffffffa0;color:var(--mute)}
+#lab .on{background:var(--ink);color:#09090a;font-weight:600}
+#unten{position:fixed;left:0;right:0;bottom:18px;z-index:3;display:grid;gap:10px;justify-items:center;pointer-events:none;padding-inline:16px}
+#unten>*{pointer-events:auto;max-width:100%}
+#run{display:flex;align-items:center;border-radius:26px;padding:4px;flex-wrap:wrap;justify-content:center}
+#run form{display:flex;border-left:1px solid var(--line);margin-left:6px;padding-left:6px}
+#run input{min-height:44px;width:220px;border:0;background:none;padding:8px 12px}
+#run input::placeholder{color:var(--mute)}
+#weg{display:flex;list-style:none;margin:0;padding:5px 8px;border-radius:99px;overflow-x:auto}
+#weg[hidden]{display:none}
+#weg li{flex:none}#weg button{font-size:13.5px;padding:4px 11px;min-height:34px;color:var(--mute);white-space:nowrap}
+#weg .ok{color:var(--ink)}#weg [aria-current]{background:var(--f,var(--a));color:#09090a;font-weight:600}
+#card{position:fixed;right:22px;top:84px;width:372px;max-height:calc(100% - 250px);overflow:auto;border-radius:20px;padding:20px 22px;z-index:2}
+#card[hidden]{display:none}
+#card h2{margin:0 36px 6px 0;font-size:25px;font-weight:600;line-height:1.15;letter-spacing:-.01em}
+#card p{margin:0 0 10px}
+#x{position:absolute;right:10px;top:10px;width:44px;padding:0;font-size:21px}
+#zeile{font:14px/1.5 "Ubuntu Mono",ui-monospace,monospace;background:#000;border:1px solid var(--line);border-radius:12px;padding:10px 13px;overflow-wrap:anywhere;margin:4px 0 12px}
+#zeile mark{background:#3ddcff30;color:var(--a);border-radius:4px;padding:0 3px}
+.bar{display:grid;grid-template-columns:86px 1fr 38px;gap:10px;align-items:center;font-size:14px;margin-bottom:5px;color:var(--mute)}
+.bar i{height:6px;background:#ffffff1c;border-radius:6px;overflow:hidden}.bar i b{display:block;height:100%;background:var(--ink);border-radius:6px}
+.bar.s{color:var(--ink);font-weight:600}.bar.s i b{background:var(--f,var(--a))}
+.tag{display:inline-block;font-size:13.5px;border-radius:99px;padding:2px 11px;margin-bottom:9px;border:1px solid var(--line);color:var(--mute)}
+.tag.g{border:1px dashed var(--ink);color:var(--ink)}
+.kl{font-size:14px;color:var(--mute)}
+#card ul{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px dashed #ffffff60}
+#card li{margin-bottom:8px;font-size:15px;color:var(--mute)}#card li b{color:var(--ink);font-weight:500}
+#st{display:flex;gap:8px;margin-top:14px}#st button{flex:1;background:#ffffff14}#st .m{background:var(--ink);color:#09090a;font-weight:600}
+#fehler{position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center;font-size:19px}
+#fehler[hidden]{display:none}
+/* In der Werkbank (iframe) steht links oben deren Zurück-Knopf */
+.innen h1{visibility:hidden}
+@media(max-width:760px){#top{flex-wrap:wrap;left:12px;right:12px;top:10px;gap:4px}h1{width:100%;font-size:19px}.seg button{padding:4px 11px;font-size:14px}
+#unten{bottom:10px;gap:6px;padding-inline:10px}#run{width:100%;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto}#run button{white-space:nowrap;font-size:14px;padding:6px 12px}#run form{flex:none}#run input{width:180px}
+#card{left:10px;right:10px;width:auto;top:auto;bottom:124px;max-height:44%;padding:15px 17px}#card h2{font-size:21px}#lab button{font-size:13px;padding:1px 8px}}
+</style></head><body>
+<div id="lab"></div>
+<div id="top"><h1>logsentry in 3D</h1><div class="seg glas"><button id="home">Übersicht</button><button id="plan" aria-pressed="false">Geplantes</button><button id="mov" aria-pressed="true">Bewegung</button></div></div>
+<aside id="card" class="glas" aria-live="polite" hidden></aside>
+<div id="unten"><ol id="weg" class="glas" hidden></ol><div id="run" class="glas"></div></div>
+<div id="fehler" hidden>Die 3D-Ansicht konnte nicht starten. Die Datei braucht WebGL und muss im Ordner logsentry/docs liegen bleiben, weil sie three.js aus prototypes/werkbank-3d lädt.</div>
+<script src="../prototypes/werkbank-3d/vendor/three-0.147.0/three.min.js"></script>
+<script src="../prototypes/werkbank-3d/vendor/three-0.147.0/OrbitControls.js"></script>
+<script src="../prototypes/werkbank-3d/vendor/three-0.147.0/RoundedBoxGeometry.js"></script>
+<script src="../prototypes/werkbank-3d/vendor/three-0.147.0/RoomEnvironment.js"></script>
+<script>{
+const innen=parent!==window;document.body.classList.toggle('innen',innen);
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+// ---------- Inhalt. Station = [Name, x, z, Höhe des Schilds, Text, Hinweis] ----------
+const S={
+pc:['Dein Rechner',-38,0,8,'Dienste, Programme und der Kernel schreiben ständig Meldungen ins Systemprotokoll. Von hier kommen auch die Messwerte und die Netzwerkverbindungen.'],
+ein:['Eingang',-28,0,5.4,'Liest jede neue Zeile in dem Moment mit, in dem sie entsteht. Unlesbare Zeilen werden gezählt und verworfen. Bei einer Log-Flut warten bis zu 1024 Zeilen, danach fällt die älteste heraus.'],
+muster:['Musterpresse',-19.5,0,7.4,'Ersetzt alles Wechselnde durch Platzhalter: IP-Adressen, Uhrzeiten, Nummern, Pfade. Zeilen, die danach zu mindestens 70 % gleich sind, zählen als dieselbe Sache.'],
+merk:['Zeilenspeicher',-19.5,-8.5,4.6,'Hebt die letzten 2000 Zeilen im Original auf, noch vor dem Sieb. Daraus holt das Dashboard später, was rund um einen Fund passiert ist.'],
+sieb:['Sieb',-11,0,6.6,'Hält vier Dinge zurück: logsentrys eigene Meldungen, die Folgen einer eigenen Aktion, stummgeschaltete Muster und bekannte Wartungsmeldungen.'],
+bin:['Aussortiert',-11,6.4,3.2,'Wird nicht bewertet, aber gezählt. Im Systemprotokoll und im Zeilenspeicher bleibt die Zeile erhalten.'],
+waage:['Waage',-2.5,0,6.6,'Schreibt die Zeile erst ins Gedächtnis und wiegt sie dann: Kommt das viel öfter als sonst? Gab es das überhaupt schon? Verdrängt es alles andere? Ein einziges klares Ja reicht.'],
+tank:['Gedächtnis',-2.5,-7.6,6,'Weiß, was bei dir normal ist, getrennt nach Dienst, Stunde und Werktag oder Wochenende. Wird alle 5 Minuten gespeichert und übersteht Neustarts.'],
+ampel:['Ampel',6,0,7.4,'Unter 0,5 ist hier Schluss, gelernt wurde die Zeile schon an der Waage. Ab 0,5 ist es eine Info, ab 0,6 eine Warnung, ab 0,8 kritisch.'],
+ruhe:['Ruhezeit',14,0,6.4,'Hält Wiederholungen zurück: Solange es noch kein verlässliches Gedächtnis gibt, wird 10 Minuten lang nur gelernt. Danach ist nach jeder Meldung 5 Minuten Ruhe für dieses Muster. Wird es schlimmer als zuletzt gemeldet, geht es trotzdem durch.'],
+hub:['Anschluss',23,0,7.6,'Die einzige Tür zwischen Hintergrunddienst und Oberflächen, ein Unix-Socket nur für die Gruppe logsentry. Funde gehen sofort raus, Messwerte im Takt. Auch Aufträge kommen hier wieder herein.'],
+mess:['Messfühler',6,-11.5,5.4,'Liest alle 5 Sekunden CPU, Arbeitsspeicher, Temperaturen, Datenträger und Systemdienste. Alle 30 Sekunden sucht er nach Geräten im Heimnetz. Beides läuft an der Log-Analyse vorbei.'],
+dash:['Dashboard',37,0,8.4,'Dein Fenster. „Details“ sagt dir in einem Satz, warum gemeldet wurde. „Kontext laden“ holt je 25 Zeilen davor und danach aus dem Zeilenspeicher. Den Zustand deiner eigenen Dienste und den Autostart fragt das Fenster selbst ab.'],
+akt:['Schaltpult',37,11.5,4.4,'Dienst neu starten oder stoppen, Prozess beenden, IP sperren, Meldung stummschalten. Erst nach deiner Bestätigung geht der Auftrag zum Hintergrunddienst.','Gebaut, keine Aktion freigegeben'],
+tor:['Schleuse',9,11.5,6,'Prüft im Hintergrunddienst der Reihe nach: Aktion freigegeben? Ziel zulässig? Höchstens 3 Versuche in 10 Minuten für dasselbe Ziel? Probelauf aus? Erst dann geht es weiter.','Probelauf ist eingeschaltet'],
+aus:['Ausführung',-2.5,11.5,4.8,'Dienste über systemd, Prozesse per Signal, IP-Sperren über die Firewall mit Ablaufzeit. Bei Diensten und Prozessen wird vorher das Sieb informiert, damit die Folgen 30 Sekunden lang keinen neuen Alarm auslösen. Stummschalten wirkt direkt am Sieb.'],
+audit:['Audit-Log',3.5,17.6,3.6,'Jeder Versuch wird mit Zeit, Benutzer, Ziel und Ergebnis aufgeschrieben, auch jeder abgelehnte. Danach geht das Ergebnis über den Anschluss zurück ins Fenster.'],
+welt:['Weltkarte',49,-9,7.4,'Das Fenster liest die offenen Verbindungen selbst vom Rechner ab, ohne den Hintergrunddienst. Dann bestimmt es Programm, Ort und den Weg dorthin.'],
+graph:['Wissensgraph',49,0,7,'Deine Notizen und dazu die Home-Übersicht als 3D-Netz. Das Fenster prüft alle 2 Sekunden, ob es eine neue Fassung gibt.'],
+fleet:['Weitere Rechner',49,11.5,6.2,'Zeigt Status und Funde anderer Rechner. Nur anschauen, steuern geht nicht.','Gebaut, kein Rechner eingetragen'],
+sync:['Notiz-Helfer',60,0,5.4,'Das eigene kleine Programm logsentry-graphsync. Es schaut alle 30 Sekunden nach geänderten Notizen und zieht die Verbindungen neu.','KI-Stufe gebaut, aber aus'],
+fern:['Anderer Rechner',60,11.5,6.4,'Dort läuft ein eigener logsentry-Dienst. Die Verbindung geht durch einen SSH-Tunnel direkt an dessen Anschluss.','Noch nicht eingerichtet'],
+term:['Terminal',30,-19.5,4.8,'Dieselbe Liste ohne grafische Oberfläche, bedient mit den Pfeiltasten. Nur zum Anschauen.','Gebaut, noch nicht installiert'],
+bank:['3D-Werkbank',39,-19.5,6,'Dein Schreibtisch in 3D. Funde und Systemwerte kommen vom Anschluss, Grafikkarte und Fritz!Box liest sie selbst, die Weltkugel liefert ein unsichtbar laufendes logsentry-gui.']};
+// Bereiche = eigene Programme: [Name, x0, x1, z0, z1]
+const Z=[['PC',-42.5,-33.5,-5,5],['Hintergrunddienst, läuft immer',-32,27.2,-15.5,21],['Dein Fenster',32.4,53.4,-13.5,17],['Extras',26,44,-23.5,-15.6],['',56,64,-4,4],['',56,64,7.5,15.5]];
+// Geplant: [Name, gehört zu, x, z, Nutzen, Stand]
+const G=[
+['Grafikkarte und Lüfter','mess',-6,-13.2,'Temperatur und Leistung der Grafikkarte, Lüfter, CPU-Takt und die größten Prozesse kämen dazu.','Phase 17'],
+['Lesbare Dienstnamen','tank',2.6,-5.6,'Im gespeicherten Gedächtnis stünden Namen statt nur Prüfsummen.','geplant'],
+['Tab „Graphen“','dash',38,-7.5,'Alle Verläufe untereinander auf einer Zeitachse.','Phase 17'],
+['Täglicher Export','dash',34.4,6,'Jeden Tag automatisch eine Datei. Heute geht CSV und JSON nur per Knopf.','Phase 10'],
+['KI erklärt die Meldung','dash',41,6,'Auf Knopfdruck eine ausführliche Erklärung. Nie automatisch.','Phase 10'],
+['Stumm bleibt stumm','sieb',-17,6.4,'Heute vergisst logsentry beim Neustart, was du „dauerhaft“ stummgeschaltet hast.','optional'],
+['Automatisch reagieren','tor',14.5,6.6,'Bekannte Probleme ohne Rückfrage beheben, mit Notbremse.','Version 2'],
+['Spiele-Server und IPv6','welt',57,-11,'Auch UDP-Verbindungen und IPv6 auf der Karte.','zurückgestellt'],
+['Eigene Orte festlegen','welt',57,-7,'Dein Server säße genau dort, wo er wirklich steht.','zurückgestellt'],
+['Verbindungs-Tagebuch','welt',55,-16,'Nachsehen, welches Programm gestern wohin verbunden war.','mit dem Heimserver'],
+['Heimserver im Blick','fern',60,19,'Dein Server wird der erste andere Rechner.','mit dem Heimserver'],
+['Terminal auf dem Server','term',30,-26.5,'logsentry auch dort ansehen, wo kein Bildschirm hängt.','mit dem Heimserver'],
+['Werkbank im Hauptfenster','bank',47.5,-21,'Der 3D-Schreibtisch wird zur Startseite.','Phase 17']];
+// Leitungen: [von, nach, Punkte dazwischen, nur Signal]
+const E=[['pc','ein'],['ein','muster'],['muster','merk'],['muster','sieb'],['sieb','bin'],['sieb','waage'],['waage','tank'],['waage','ampel'],['ampel','ruhe'],['ruhe','hub'],['hub','dash'],
+['pc','mess',[[-38,-11.5]]],['mess','hub',[[23,-11.5]]],['hub','term',[[23,-2.8],[30,-2.8]]],['hub','bank',[[23,-2.8],[30,-2.8],[30,-14.6],[39,-14.6]]],
+['dash','akt'],['akt','hub',[[30,11.5],[30,2.8],[23,2.8]]],['hub','tor',[[23,2.8],[23,11.5]]],['tor','aus'],['aus','pc',[[-38,11.5]]],['tor','audit',[[9,17.6]]],['aus','audit',[[-2.5,17.6]]],['aus','sieb',0,1],['audit','hub',[[25.6,17.6],[25.6,0]]],
+['pc','welt',[[-38,-30],[49,-30]]],['welt','dash',[[44,-9],[44,0]]],['graph','dash'],['fleet','dash',[[44,11.5],[44,0]]],['sync','graph'],['fern','fleet'],['dash','merk',0,2]];
+const xz=k=>[S[k][1],S[k][2]];
+
+// Maskierung wie core/src/mask.rs
+const M=[[/^(\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:?\d\d)?|\d\d:\d\d:\d\d)$/,'<TIMESTAMP>'],[/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i,'<UUID>'],[/^([\da-f]{2}[:-]){5}[\da-f]{2}$/i,'<MAC>'],[/^([A-Za-z_][\w.-]*)\[\d+\]$/,'$1[<PID>]'],[/^([\da-f]{0,4}:){2,7}[\da-f]{0,4}$/i,'<IPV6>'],[/^(\d{1,3}\.){3}\d{1,3}$/,'<IPV4>'],[/^0x[\da-f]+$/i,'<HEX>'],[/^\/[\w.-]+(\/[\w.-]*)*$/,'<PATH>'],[/^\d+$/,'<NUM>']];
+const maske=s=>s.trim().split(/\s+/).map(t=>{const[,a,k,z]=t.match(/^([,.:;"'()]*)(.*?)([,.:;"'()]*)$/);const m=M.find(([r])=>r.test(k));return a+(m?k.replace(m[0],m[1]):k)+z}).join(' ');
+const zeigMuster=s=>esc(maske(s)).replace(/&#60;[A-Z0-9]+&#62;/g,'<mark>$&</mark>');
+// Bewertung wie core/src/analysis/engine.rs, Gewichte 1,0 / 0,8 / 0,4
+const wert=([a,b,c])=>1-(1-a)*(1-.8*b)*(1-.4*c);
+const stufe=w=>w>=.8?'Kritisch':w>=.6?'Warnung':w>=.5?'Info':'Unauffällig';
+const farbe={Kritisch:'#ff5d7a',Warnung:'#ffc24d',Info:'#3ddcff'};
+const zahl=w=>w.toFixed(2).replace('.',',');
+const lauf=(name,text,v,o)=>{const w=wert(v),st=stufe(w),l=[
+['pc','Diese Zeile taucht gerade im Systemprotokoll auf.','roh'],
+['ein','Gelesen, lesbar, eingereiht. Das dauert nur einen Augenblick.','roh'],
+['muster','Das Wechselnde wird ersetzt. Das Original wandert nebenbei in den Zeilenspeicher.','muster'],
+['sieb','Keine eigene Meldung, nicht stummgeschaltet, keine bekannte Wartung. Die Zeile darf weiter.','muster'],
+['waage',o.waage,'werte'],
+['ampel',st==='Unauffällig'?`Ergebnis ${zahl(w)}, also unter 0,5. Hier ist Schluss, du bekommst davon nichts mit.`:`Ergebnis ${zahl(w)}, also ${st}.`,'werte']];
+if(st!=='Unauffällig')l.push(['ruhe',o.ruhe||'Die Lernphase ist vorbei und dieses Muster wurde zuletzt nicht gemeldet. Freie Fahrt.','muster']);
+if(st!=='Unauffällig'&&!o.ruhe)l.push(['hub','Der Fund bekommt eine Nummer und geht sofort an alle verbundenen Oberflächen.','muster'],['dash',o.dash,'roh'],...(o.mehr||[]));
+return{name,text,v,w,st,l}};
+const SSH='Failed password for root from 203.0.113.9 port 51422 ssh2';
+const L={
+angriff:lauf('SSH-Angriff',SSH,[1,.35,.6],{waage:'Sonst kommt das fast nie, jetzt dutzende Male pro Minute. Die Waage schlägt voll aus.',dash:'Der Angriff steht ganz oben in der Liste. Unter „Details“ liest du: „Dieses Template tritt gerade deutlich häufiger auf als sonst üblich.“',mehr:[
+['akt','Hier würdest du die Adresse für 1 Stunde, 1 Tag oder 7 Tage sperren und bestätigen. Bei dir ist noch keine Aktion freigegeben, deshalb fehlt der Knopf. Mit Freigabe ginge es so weiter:','roh'],
+['hub','Der Auftrag geht durch dieselbe Tür zurück zum Hintergrunddienst. Übertragen werden nur Aktionsart, Adresse und Dauer, nie ein Befehl.','roh'],
+['tor','Freigegeben, Adresse gültig, Limit frei. Beim Probelauf ist hier Schluss: Es wird nur notiert, was passiert wäre. Für den nächsten Schritt müsste er aus sein.','roh'],
+['aus','Die Firewall sperrt 203.0.113.9 und hebt die Sperre nach Ablauf selbst wieder auf. Dafür braucht der Dienst ein Zusatzrecht.','roh'],
+['audit','Wer, wann, was, mit welchem Ergebnis: Eine neue Zeile im Audit-Log.','roh'],
+['hub','Die Antwort geht durch dieselbe Tür zurück an dein Fenster.','roh'],
+['dash','Das Ergebnis erscheint unter „Aktionen dieser Sitzung“. Fertig.','roh']]}),
+nochmal:lauf('Angriff geht weiter',SSH,[1,.35,.6],{waage:'Eine Minute später, noch immer dutzende Versuche. Die Waage schlägt wieder voll aus.',ruhe:'Dasselbe Muster wurde gerade erst als kritisch gemeldet. Für 5 Minuten wird nur mitgezählt; die Zahl steht dann bei der nächsten Meldung dabei.'}),
+neu:lauf('Nie gesehener Fehler','nvme nvme0: I/O 214 QID 3 timeout, aborting',[0,.8,0],{waage:'Nur einmal gekommen, aber so eine Meldung gab es hier noch nie. Das allein reicht.',dash:'Eine neue Warnung. Unter „Details“ liest du: „Diese Art von Meldung ist neu oder extrem selten.“'}),
+normal:lauf('Alltag','pam_unix(cron:session): session opened for user root',[.08,.25,0],{waage:'So oft wie immer und altbekannt. Die Nadel zuckt kaum.'}),
+wartung:{name:'Wartung',text:'Finished logrotate.service - Rotate log files.',v:[0,0,0],w:0,st:'',l:[['pc','Das tägliche Aufräumen der Logdateien meldet sich fertig.','roh'],['ein','Gelesen und eingereiht.','roh'],['muster','Hier gibt es nichts zu ersetzen.','muster'],['sieb','Treffer: logrotate steht auf der Liste harmloser Wartungsmeldungen.','muster'],['bin','Aussortiert und gezählt. Kein Alarm.','roh']]}};
+
+if(!window.THREE||!THREE.OrbitControls||!THREE.RoundedBoxGeometry||!THREE.RoomEnvironment){$('fehler').hidden=false;throw new Error('three.js fehlt')}
+// ---------- Szene ----------
+THREE.ColorManagement.legacyMode=false;
+let R;try{R=new THREE.WebGLRenderer({antialias:true})}catch(e){$('fehler').hidden=false;throw e}
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.prepend(R.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color('#09090a');sc.fog=new THREE.Fog('#09090a',190,420);
+{const pm=new THREE.PMREMGenerator(R);sc.environment=pm.fromScene(new THREE.RoomEnvironment(),.04).texture}
+const cam=new THREE.PerspectiveCamera(28,1,1,700),ctl=new THREE.OrbitControls(cam,R.domElement);
+ctl.enableDamping=true;ctl.maxPolarAngle=1.42;ctl.minDistance=14;ctl.maxDistance=330;
+const sun=new THREE.DirectionalLight('#ffffff',.85);sun.position.set(-30,70,30);sun.target.position.set(10,0,-4);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0005;sun.shadow.normalBias=.05;sun.shadow.radius=5;
+Object.assign(sun.shadow.camera,{left:-62,right:62,top:50,bottom:-50,near:5,far:170});sc.add(sun,sun.target);
+const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.1,envMapIntensity:.5,...o});
+const licht=(c,i=1)=>new THREE.MeshStandardMaterial({color:'#000',emissive:c,emissiveIntensity:i,roughness:.5});
+const C={w:mat('#b9bec8'),g:mat('#7d828d',{metalness:.6,roughness:.35}),k:mat('#15161a',{roughness:.25}),d:mat('#33363d'),a:licht('#3ddcff',.9),y:licht('#ffc24d',.9),r:licht('#ff5d7a',.9),h:licht('#ffffff',.9),
+ gl:mat('#bfefff',{transparent:true,opacity:.2,roughness:.05,depthWrite:false})};
+const box=(a,b,c,r=.22)=>new THREE.RoundedBoxGeometry(a,b,c,4,Math.min(r,a/2.01,b/2.01,c/2.01)),cyl=(a,b,c,n=48)=>new THREE.CylinderGeometry(a,b,c,n),sph=a=>new THREE.SphereGeometry(a,40,28),tor=(r,d)=>new THREE.TorusGeometry(r,d,12,64);
+const put=(p,g,m,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(g,typeof m==='string'?C[m]:m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=!o.material.transparent;o.receiveShadow=true;p.add(o);return o};
+const bild=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;const d=()=>{const x=c.getContext('2d');x.clearRect(0,0,w,h);f(x,w,h);t.needsUpdate=true};d();return{m:new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false}),d}};
+const flach=(p,w,h,b,x,y,z,rx=0)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),b.m);o.position.set(x,y,z);o.rotation.x=rx;p.add(o);return o};
+const boden=new THREE.Mesh(new THREE.PlaneGeometry(1200,1200),mat('#040405',{roughness:1,metalness:0,envMapIntensity:.1}));boden.rotation.x=-Math.PI/2;boden.position.y=-.8;boden.receiveShadow=true;sc.add(boden);
+// Plattformen: je Programm eine
+const PM=mat('#121317',{roughness:.75,envMapIntensity:.3}),RM=new THREE.LineBasicMaterial({color:'#4a4d55'});
+for(const[n,a,b,c,d]of Z){const w=b-a,h=d-c,r=1.6,s=new THREE.Shape();s.moveTo(r,0);s.lineTo(w-r,0);s.quadraticCurveTo(w,0,w,r);s.lineTo(w,h-r);s.quadraticCurveTo(w,h,w-r,h);s.lineTo(r,h);s.quadraticCurveTo(0,h,0,h-r);s.lineTo(0,r);s.quadraticCurveTo(0,0,r,0);
+ const o=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:.7,bevelEnabled:false,curveSegments:10}),PM);o.rotation.x=Math.PI/2;o.position.set(a,0,c);o.receiveShadow=o.castShadow=true;sc.add(o);
+ const l=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(s.getPoints(10).map(q=>new THREE.Vector3(a+q.x,.02,c+q.y))),RM);sc.add(l);
+ if(n){const tw=Math.min(w-1.4,n.length*.98),t=bild(1024,Math.round(1024*1.9/tw),(x,W,H)=>{x.fillStyle='#8d939e';x.font=`500 ${H*.72}px "Ubuntu Sans",Ubuntu,sans-serif`;x.textBaseline='middle';x.fillText(n,4,H/2,W-8)});flach(sc,tw,1.9,t,a+(n==='Extras'?5.2:.9)+tw/2,.04,d-1.35,-Math.PI/2)}}
+const grp={},klick=[];
+const neueGr=(k,x,z)=>{const g=new THREE.Group();g.position.set(x,0,z);g.userData.k=k;grp[k]=g;sc.add(g);klick.push(g);return g};
+for(const k in S)neueGr(k,S[k][1],S[k][2]);
+// Leitungen: flache Rinne mit Lichtfaser und runden Ecken
+const kurve=p=>{const v=p.map(q=>new THREE.Vector3(q[0],0,q[1])),c=new THREE.CurvePath();let a=v[0];for(let i=1;i<v.length;i++){if(i===v.length-1){c.add(new THREE.LineCurve3(a,v[i]));break}
+ const r=Math.min(1.8,v[i].distanceTo(a)*.45,v[i].distanceTo(v[i+1])*.45),e=v[i].clone().add(a.clone().sub(v[i]).setLength(r)),f=v[i].clone().add(v[i+1].clone().sub(v[i]).setLength(r));c.add(new THREE.LineCurve3(a,e));c.add(new THREE.QuadraticBezierCurve3(e,v[i],f));a=f}return c};
+const leit={},rinne=mat('#26282e',{roughness:.5}),faser=licht('#3ddcff',.55),pfeil=licht('#3ddcff',.9),sig=new THREE.LineDashedMaterial({color:'#ffc24d',dashSize:.45,gapSize:.35});
+for(const[a,b,m,art]of E){if(art===2)continue;const c=kurve([xz(a),...(m||[]),xz(b)]);leit[a+'>'+b]=c;const len=c.getLength();
+ if(art===1){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getSpacedPoints(60).map(q=>q.setY(.2))),sig);l.computeLineDistances();sc.add(l);continue}
+ const n=Math.max(12,Math.round(len*2)),t=put(sc,new THREE.TubeGeometry(c,n,.72,10),rinne,0,.03);t.scale.y=.2;t.castShadow=false;
+ const f=put(sc,new THREE.TubeGeometry(c,n,.09,6),faser,0,.18);f.castShadow=false;
+ for(let d=len<9?len/2:4.4;d<len-2.6;d+=5.5){const u=d/len,q=c.getPointAt(u),ta=c.getTangentAt(u),k=put(sc,new THREE.ConeGeometry(.3,.75,3),pfeil,q.x,.2,q.z);k.scale.y=1;k.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),ta);k.castShadow=false}}
+// ---------- Geräte: gemeinsamer Sockel, dann das Gerät ----------
+const anim=[];
+const sockel=(k,r=2.3,eck)=>{const g=grp[k];eck?put(g,box(r*2,.5,eck*2,.24),'w',0,.42):put(g,cyl(r,r,.5,64),'w',0,.42);if(!eck){const q=put(g,tor(r-.12,.05),'a',0,.69,0,Math.PI/2);q.castShadow=false}return g};
+const kante=(g,w,x,y,z)=>put(g,box(w,.07,.07,.03),'a',x,y,z);
+let g=grp.pc;put(g,box(3.6,6.4,5.4,.3),'k',0,3.4);put(g,box(.16,5.8,4.8,.06),'gl',1.86,3.4);put(g,box(3.7,.2,5.5,.1),'w',0,6.65);
+for(const y of[2,4.7]){put(g,tor(1.05,.07),'a',1.84,y,0,0,Math.PI/2);const f=new THREE.Group();f.position.set(1.84,y,0);g.add(f);for(let i=0;i<7;i++)put(f,box(.06,.85,.3,.02),'d',0,Math.cos(i*.898)*.5,Math.sin(i*.898)*.5,i*.898);anim.push(t=>f.rotation.x=t*2.5)}
+g=sockel('ein',2.3);const warte=[];for(let i=0;i<5;i++)warte.push(put(g,box(2.5,.42,2.5,.12),i===4?'a':'k',0,1.15+i*.62));for(const x of[-1.5,1.5])put(g,box(.18,3.7,.7,.08),'w',x,2.5);anim.push(t=>warte.forEach((q,i)=>q.position.y=1.15+i*.62-((t*.5)%1)*(i?.1:0)));
+g=sockel('muster',2.5);for(const x of[-1.75,1.75])put(g,cyl(.17,.17,5.4),'g',x,3.2);put(g,box(4.5,1,2.7,.3),'w',0,6);const stp=new THREE.Group();g.add(stp);put(stp,cyl(.3,.3,2.4),'g',0,1.4);put(stp,box(2.7,.75,2.1,.18),'k',0,.2);kante(stp,2.3,0,.05,1.07);stp.position.y=3;anim.push(t=>stp.position.y=1.9+1.7*(1-Math.pow(Math.abs(Math.sin(t*1.6)),6)));
+g=grp.merk;put(g,box(4.4,.5,3.4,.24),'w',0,.42);for(let i=0;i<7;i++)put(g,box(.32,2.6,2.6,.06),i===2?'a':'k',-1.65+i*.55,2.05);put(g,box(4.2,3,3,.2),'gl',0,2.15);
+g=sockel('sieb',2.5);for(let i=0;i<4;i++){const r=put(g,tor(1.9-.22*i,.13),i%2?'w':'g',0,4.6-i*.75,0,Math.PI/2);for(let j=-1;j<=1;j++)put(r,cyl(.035,.035,(1.9-.22*i)*1.8,8),'g',j*.7,0);anim.push(t=>r.rotation.z=t*(i%2?.4:-.4))}for(const a of[.6,2.7,4.8])put(g,cyl(.1,.1,4.6),'w',2.05*Math.cos(a),2.7,2.05*Math.sin(a));
+g=grp.bin;put(g,box(4,.4,3.4,.2),'w',0,.35);put(g,box(3.8,2,3.2,.2),'gl',0,1.5);for(const[x,z,r]of[[-.9,-.6,.3],[.7,.4,.9],[-.4,.8,1.3],[.9,-.8,.1]])put(g,box(.95,.95,.95,.16),'d',x,1.05,z,0,r);
+g=sockel('waage',2.5);put(g,box(4.2,3.5,.9,.35),'k',0,3.6,-1);
+const ziffer=bild(640,480,(c,w,h)=>{c.lineCap='round';c.lineWidth=20;c.strokeStyle='#34373f';c.beginPath();c.arc(w/2,330,220,Math.PI,2*Math.PI);c.stroke();[['#3ddcff',1.5,1.6],['#ffc24d',1.6,1.8],['#ff5d7a',1.8,2]].forEach(([f,a,b])=>{c.lineCap='butt';c.strokeStyle=f;c.beginPath();c.arc(w/2,330,220,a*Math.PI+.02,b*Math.PI-.02);c.stroke()});c.fillStyle='#a6adb8';c.font='42px "Ubuntu Sans",Ubuntu';c.textAlign='center';c.fillText('0',100,392);c.fillText('1',540,392);c.fillText('0,5',w/2,72)});
+flach(g,3.7,2.78,ziffer,0,3.65,-.53);const nadel=new THREE.Group();nadel.position.set(0,3.13,-.46);g.add(nadel);put(nadel,box(.09,1.25,.05,.02),'h',0,.55);put(nadel,cyl(.16,.16,.1),'h',0,0,0,Math.PI/2);nadel.rotation.z=1.35;
+g=sockel('tank',2.3);put(g,cyl(1.75,1.75,4.3),'gl',0,2.95);for(let i=0;i<6;i++){const q=put(g,cyl(1.45,1.45,.3),i%2?'k':'d',0,1.2+i*.66);if(i%2)put(q,tor(1.46,.035),'a',0,0,0,Math.PI/2)}put(g,cyl(1.85,1.85,.28),'w',0,5.2);
+g=sockel('ampel',1.9);put(g,box(1.9,5.4,1.2,.6),'k',0,3.7,-1.1);const lampen=['#ff5d7a','#ffc24d','#3ddcff'].map((f,i)=>{const m=mat(new THREE.Color(f).multiplyScalar(.1),{emissive:f,emissiveIntensity:0});put(g,cyl(.6,.6,.2),m,0,5.35-i*1.6,-.48,Math.PI/2);return m});
+g=sockel('ruhe',2.3);put(g,cyl(1.95,1.95,.7),'k',0,3.8,-.7,Math.PI/2);put(g,tor(1.95,.11),'w',0,3.8,-.35);const uhr=[];for(let i=0;i<30;i++){const a=i/30*2*Math.PI,m=licht('#3ddcff',.12);uhr.push(m);put(g,box(.09,.34,.05,.02),m,1.55*Math.sin(a),3.8+1.55*Math.cos(a),-.32,0,0,-a)}put(g,box(.5,1.4,.5,.1),'g',0,1.3,-.7);const uz=new THREE.Group();uz.position.set(0,3.8,-.28);g.add(uz);put(uz,box(.08,1.1,.05,.02),'h',0,.5);
+g=grp.hub;put(g,cyl(2.9,3,.6,64),'w',0,.45);put(g,tor(2.6,.05),'a',0,.78,0,Math.PI/2);const ta=put(g,tor(2.2,.3),'w',0,3.7,0,0,Math.PI/2);const tl=put(g,tor(1.86,.06),'a',0,3.7,0,0,Math.PI/2);const mem=put(g,new THREE.CircleGeometry(1.85,64),new THREE.MeshBasicMaterial({color:'#3ddcff',transparent:true,opacity:.16,side:2,depthWrite:false}),0,3.7,0,0,Math.PI/2);put(g,box(1,1,1.8,.2),'w',0,1.2);anim.push(t=>mem.material.opacity=.14+.07*Math.sin(t*2.4));
+g=grp.mess;put(g,box(5.4,.5,3,.24),'w',0,.42);for(let i=0;i<5;i++){put(g,box(.62,3.4,.62,.2),'gl',-1.9+i*.95,2.4);const q=put(g,box(.4,1,.4,.12),i===1?'y':'a',-1.9+i*.95,1);anim.push(t=>{const l=1.6+.9*Math.sin(t*.9+i*1.7);q.scale.y=l;q.position.y=.75+l/2})}
+g=grp.dash;let funde=[['WARN','cups.service'],['INFO','bluetooth.service'],['INFO','cron.service']],akti='';
+const schirm=bild(1280,760,(c,w,h)=>{c.fillStyle='#09090a';c.fillRect(0,0,w,h);const F='"Ubuntu Sans",Ubuntu,sans-serif';c.fillStyle='#f0f2f5';c.font='600 46px '+F;c.fillText('logsentry',44,72);c.fillStyle='#4dffb0';c.beginPath();c.arc(1222,56,13,0,7);c.fill();c.strokeStyle='#3ddcff';c.lineWidth=5;c.lineJoin='round';c.beginPath();for(let x=0;x<=1190;x+=14)c.lineTo(44+x,172+26*Math.sin(x/53)*Math.cos(x/97));c.stroke();
+ funde.slice(0,4).forEach(([s,u],i)=>{const y=248+i*100,f={KRIT:'#ff5d7a',WARN:'#ffc24d',INFO:'#3ddcff'}[s];c.fillStyle='#17181b';c.beginPath();c.roundRect?c.roundRect(44,y,1192,82,16):c.rect(44,y,1192,82);c.fill();c.fillStyle=f;c.font='600 36px '+F;c.fillText(s,68,y+54);c.fillStyle='#f0f2f5';c.font='36px '+F;c.fillText(u,196,y+54,1010)});c.fillStyle='#a6adb8';c.font='32px '+F;c.fillText(akti,44,h-38)});
+const sw=new THREE.Group();sw.rotation.y=-.12;g.add(sw);put(sw,box(8.8,5.4,.3,.14),'k',0,5,-1.2);flach(sw,8.45,5.02,schirm,0,5,-1.04);put(sw,box(.7,2.2,.3,.1),'g',0,1.5,-1.4);put(sw,box(3.6,.22,2.2,.1),'g',0,.35,-1.2);
+g=grp.akt;put(g,box(5,1.3,3,.35),'w',0,.85);const pu=put(g,box(4.5,.2,2.5,.1),'k',0,1.62,0,.12);[['r',-1.4],['y',0],['a',1.4]].forEach(([f,x])=>{put(pu,cyl(.5,.5,.18),'g',x,.16);put(pu,cyl(.36,.36,.3),f,x,.24)});
+g=grp.tor;put(g,box(3.4,.4,5.2,.2),'w',0,.3);for(const z of[-2,2])put(g,box(1.3,4.4,.7,.2),'w',0,2.4,z);put(g,box(1.3,.7,4.7,.25),'w',0,4.8);const schr=[0,1,2,3].map(i=>{const m=licht('#ff5d7a',.95);put(g,box(.08,.06,3.3,.02),m,-.48+i*.32,1.2+i*.8);return m});
+g=sockel('aus',2.3);const za=(r,n,x,y,m)=>{const o=new THREE.Group();o.position.set(x,y,0);g.add(o);put(o,cyl(r,r,.6),m,0,0,0,Math.PI/2);for(let i=0;i<n;i++){const a=i/n*2*Math.PI;put(o,box(.34,.42,.6,.06),m,(r+.12)*Math.cos(a),(r+.12)*Math.sin(a),0,0,0,a-Math.PI/2)}put(o,cyl(r*.35,r*.35,.72),'a',0,0,0,Math.PI/2);return o};const z1=za(1.05,10,-.55,2.2,'g'),z2=za(.62,6,1.22,3,'w');anim.push(t=>{z1.rotation.z=t*.6;z2.rotation.z=-t+.3});
+g=grp.audit;put(g,box(3.6,.4,2.6,.2),'w',0,.35);for(let i=0;i<4;i++)put(g,box(2.8,.3,1.9,.08),i===3?'h':'d',0,.8+i*.4);
+g=sockel('welt',2.1);const kug=new THREE.Group();kug.position.y=4.1;kug.rotation.z=.32;g.add(kug);put(kug,sph(2.5),mat('#16171b',{roughness:.35}));
+kug.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.SphereGeometry(2.52,20,12),1),new THREE.LineBasicMaterial({color:'#3ddcff',transparent:true,opacity:.3})));
+const ort=(la,lo,r=2.54)=>new THREE.Vector3(r*Math.cos(la)*Math.cos(lo),r*Math.sin(la),r*Math.cos(la)*Math.sin(lo));
+[[.6,-1.4],[-.3,.8],[.9,2],[.1,2.9],[-.6,-2.6]].forEach(([a,b])=>{const z=ort(a,b),s=ort(.85,.2);put(kug,sph(.13),'h',z.x,z.y,z.z);const m=z.clone().add(s).normalize().multiplyScalar(3.6);put(kug,new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(s,m,z),32,.035,6),'a').castShadow=false});anim.push(t=>kug.rotation.y=t*.25);
+g=sockel('graph',1.9);const netz=new THREE.Group();netz.position.y=4.1;g.add(netz);const kn=[...Array(18)].map((_,i)=>{const y=1-2*(i+.5)/18,r=Math.sqrt(1-y*y),a=i*2.4;return new THREE.Vector3(r*Math.cos(a),y,r*Math.sin(a)).multiplyScalar(i%3?2.3:1.2)});
+kn.forEach((p,i)=>{put(netz,sph(i%3?.19:.36),i%3?'w':'a',p.x,p.y,p.z);if(i)put(netz,new THREE.TubeGeometry(new THREE.LineCurve3(p,kn[i%3?i-i%3:0]),1,.03,5),'g')});anim.push(t=>netz.rotation.y=t*.25);
+g=grp.fleet;put(g,box(5.4,.4,3,.2),'w',0,.3);for(const[x,m]of[[-1.75,'a'],[0,'d'],[1.75,'d']]){put(g,box(1.5,3.6,.22,.12),'k',x,2.5,0,-.12);kante(g,1.1,x,3.5,.05);for(let i=0;i<3;i++)put(g,box(1,.12,.06,.03),m,x,2.8-i*.45,.14-i*-.05)}
+g=sockel('sync',2);put(g,box(1.9,2.6,.16,.08),'w',-.35,2.5,-.35,0,.2);put(g,box(1.9,2.6,.16,.08),'k',.3,2.4,.25,0,.2);for(let i=0;i<4;i++)put(g,box(1.2,.09,.05,.02),i?'d':'a',.33,3.2-i*.45,.37,0,.2);const kr=put(g,new THREE.TorusGeometry(1.75,.07,10,48,4.6),'a',0,2.5,0,Math.PI/2);anim.push(t=>kr.rotation.z=-t);
+g=grp.fern;put(g,box(3,5.2,3,.25),'k',0,2.8);for(let y=1;y<5;y+=.8){put(g,box(2.5,.55,.1,.05),'d',0,y,1.5);put(g,box(.5,.08,.05,.02),'a',.8,y,1.57)}
+g=grp.term;put(g,box(4.6,.3,3,.14),'g',0,.3,.3);put(g,box(4.6,3,.2,.1),'k',0,2.1,-1.1,-.15);flach(g,4.2,2.6,bild(560,350,(c,w,h)=>{c.font='600 38px "Ubuntu Mono",monospace';[['> logsentry-tui','#f0f2f5'],['KRIT  sshd','#ff5d7a'],['WARN  cups','#ffc24d'],['INFO  cron','#3ddcff']].forEach(([z,f],i)=>{c.fillStyle=f;c.fillText(z,26,70+i*74)})}),0,2.12,-.97,-.15);put(g,box(3.8,.06,1.5,.03),'k',0,.48,.7);
+g=grp.bank;put(g,box(6.6,.24,3.2,.1),'w',0,2.4);for(const x of[-3,3])put(g,box(.2,2.2,2.6,.08),'g',x,1.2);put(g,box(3.2,1.45,.12,.06),'k',-.7,3.6,-.8);kante(g,2.8,-.7,3.3,-.72);put(g,box(2,1.1,.12,.06),'k',-.7,5,-.8);put(g,box(1,2,.12,.06),'k',1.7,3.9,-.6,0,-.35);put(g,box(2.4,.08,.7,.03),'k',-.7,2.56,.5);put(g,box(.7,1.3,1.3,.1),'k',2.7,3.2,.1);
+// Geplantes: gläserne Kästen mit gestricheltem Umriss
+const dG=new THREE.LineDashedMaterial({color:'#c8ccd4',dashSize:.32,gapSize:.24,transparent:true,opacity:.5}),glas=new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.05,depthWrite:false});
+G.forEach((p,i)=>{const o=neueGr('g'+i,p[2],p[3]),b=new THREE.BoxGeometry(2.2,2.2,2.2),m=new THREE.Mesh(b,glas);m.position.y=1.3;o.add(m);const l=new THREE.LineSegments(new THREE.EdgesGeometry(b),dG);l.computeLineDistances();l.position.y=1.3;o.add(l);
+ const q=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(S[p[1]][1],.12,S[p[1]][2]),new THREE.Vector3(p[2],.12,p[3])]),dG);q.computeLineDistances();sc.add(q)});
+
+// ---------- Pakete ----------
+const schein=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),v=x.createRadialGradient(64,64,0,64,64,64);v.addColorStop(0,'#fff');v.addColorStop(.3,'#ffffff55');v.addColorStop(1,'#fff0');x.fillStyle=v;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const kiste=(f,s)=>{const o=put(sc,box(s,s,s,s*.24),mat(f,{emissive:f,emissiveIntensity:.4}));const g=new THREE.Sprite(new THREE.SpriteMaterial({map:schein,color:f,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false}));g.scale.setScalar(s*3.6);o.add(g);o.visible=false;o.farbe=c=>{o.material.color.set(c);o.material.emissive.set(c);g.material.color.set(c)};return o};
+const kette=(...k)=>{const c=new THREE.CurvePath();k.slice(1).forEach((b,i)=>leit[k[i]+'>'+b].curves.forEach(q=>c.add(q)));return c};
+const paket=[['#e8ecf2',['pc','ein','muster','sieb','bin']],['#e8ecf2',['pc','ein','muster','sieb','waage','ampel']],['#e8ecf2',['pc','ein','muster','sieb','waage','ampel']],['#e8ecf2',['muster','merk']],['#e8ecf2',['waage','tank']],['#ffc24d',['ampel','ruhe']],['#ffc24d',['ampel','ruhe','hub','dash']],['#3ddcff',['pc','mess','hub','dash']],['#3ddcff',['pc','mess','hub','term']],['#3ddcff',['hub','bank']],['#3ddcff',['pc','welt','dash']],['#3ddcff',['sync','graph','dash']]].map(([f,k],i)=>{const c=kette(...k);return{o:kiste(f,.8),c,d:c.getLength()/5.5+.5,v:i*.37%1}});
+const held=kiste('#e8ecf2',1.25);
+
+// ---------- Kamera ----------
+let flug=null,wahl=null,lf=null,nr=0,wach=2,ruheM=matchMedia('(prefers-reduced-motion:reduce)').matches,bewegt=!ruheM,planAn=false,sofort=true;
+const schmal=()=>innerWidth<760;
+const fliege=(x,z,d,y=2,ri=[-.3,.72,.78])=>{const v=new THREE.Vector3(...ri).normalize(),T=new THREE.Vector3(x,y,z),P=T.clone().addScaledVector(v,d);wach=2;
+ if(sofort||ruheM){cam.position.copy(P);ctl.target.copy(T);flug=null}else flug={a:cam.position.clone(),b:P,c:ctl.target.clone(),d:T,t:0}};
+const alles=()=>{const as=innerWidth/innerHeight;fliege(10.5,1,Math.min(330,Math.max(118,121/(2*Math.tan(.244)*as))),0)};
+const hin=k=>{const p=grp[k].position,s=schmal();fliege(p.x+(s?0:5),p.z+(s?6.5:.5),s?46:37,2.4)};
+ctl.addEventListener('start',()=>{flug=null;wach=2});ctl.addEventListener('change',()=>wach=Math.max(wach,.4));
+
+// ---------- Karte ----------
+let nadelZiel=.05,torF=0;
+const karte=h=>{$('card').innerHTML='<button id="x" aria-label="Schließen">×</button>'+h;$('card').hidden=false;$('card').scrollTop=0;$('x').onclick=zu;wach=2};
+const stopp=()=>{lf=null;held.visible=false;nadelZiel=.05;lampen.forEach(l=>l.emissiveIntensity=0);torF=0;akti='';$('weg').hidden=true;document.body.style.removeProperty('--f');document.querySelectorAll('#run button').forEach(b=>b.removeAttribute('aria-pressed'));wach=2};
+const zu=()=>{$('card').hidden=true;wahl=null;stopp();alles()};
+const zeige=k=>{stopp();wahl=k;const p=/^g\d/.test(k)&&G[+k.slice(1)];
+ if(p)karte(`<span class="tag g">Geplant: ${p[5]}</span><h2>${p[0]}</h2><p>${p[4]}</p><p class="kl">Gehört zu: ${S[p[1]][0]}</p>`);
+ else{const s=S[k],n=G.filter(q=>q[1]===k);karte(`${s[5]?`<span class="tag">${s[5]}</span>`:''}<h2>${s[0]}</h2><p>${s[4]}</p>${n.length?`<ul>${n.map(q=>`<li><b>Geplant: ${q[0]}.</b> ${q[4]}</li>`).join('')}</ul>`:''}`)}
+ hin(k)};
+const balken=(v,w)=>[['Zu oft',v[0]],['Zu selten',v[1]],['Log-Sturm',v[2]],['Ergebnis',w]].map(([n,x],i)=>`<div class="bar${i===3?' s':''}"><span>${n}</span><i><b style="width:${x*100}%"></b></i><span>${zahl(x)}</span></div>`).join('');
+const starte=(k,n=0)=>{stopp();wahl=null;lf=L[k];lf.k=k;const b=document.querySelector(`#run [data-l="${k}"]`);if(b)b.setAttribute('aria-pressed','true');
+ $('weg').innerHTML=lf.l.map(([s],i)=>`<li><button data-i="${i}">${S[s][0]}</button></li>`).join('');$('weg').hidden=false;nr=n-1;gehe(n)};
+$('weg').onclick=e=>{const i=e.target.dataset.i;if(i)gehe(+i)};
+const gehe=z=>{const l=lf.l,vor=l[nr]?.[0],weiter=z===nr+1;nr=Math.max(0,Math.min(l.length-1,z));const[k,t,a]=l[nr],iA=l.findIndex(q=>q[0]==='ampel');
+ held.c=weiter&&vor&&leit[vor+'>'+k]||null;held.a=weiter&&vor?grp[vor].position.clone():null;held.e=grp[k].position.clone();held.t=sofort||ruheM||!weiter||!vor?1:0;held.visible=true;
+ const auffaellig=nr>=iA&&iA>0&&lf.w>=.5,f=auffaellig?farbe[lf.st]:'#e8ecf2';held.farbe(f);document.body.style.setProperty('--f',iA>0&&lf.w>=.5?farbe[lf.st]:'#f0f2f5');
+ nadelZiel=nr>=iA-1&&iA>0?lf.w:.05;lampen.forEach((m,i)=>m.emissiveIntensity=auffaellig&&lf.st===['Kritisch','Warnung','Info'][i]?1:0);torF=l.slice(0,nr+1).some(q=>q[0]==='tor')?1:0;
+ akti=nr===l.length-1&&torF?'Aktionen dieser Sitzung: 203.0.113.9 gesperrt':'';
+ if(k==='dash'){funde=[[{Kritisch:'KRIT',Warnung:'WARN',Info:'INFO'}[lf.st],lf.text],...funde.filter(x=>x[1]!==lf.text)].slice(0,4)}schirm.d();
+ document.querySelectorAll('#weg button').forEach((b,i)=>{b.className=i<nr?'ok':'';i===nr?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current');if(i===nr){const w=$('weg');w.scrollLeft=b.offsetLeft-w.offsetLeft-w.clientWidth/2+b.offsetWidth/2}});
+ karte(`<span class="tag">${esc(lf.name)}, Schritt ${nr+1} von ${l.length}</span><h2>${S[k][0]}</h2><div id="zeile">${a==='roh'?esc(lf.text):zeigMuster(lf.text)}</div><p>${esc(t)}</p>${a==='werte'?balken(lf.v,lf.w)+'<p class="kl" style="margin-top:8px">Einzelwerte sind Beispiele, das Ergebnis ist mit der echten Formel gerechnet.</p>':''}<div id="st"><button id="zr" ${nr?'':'disabled'}>Zurück</button><button class="m" id="wt">${nr<l.length-1?'Weiter':'Noch einmal'}</button></div>`);
+ $('zr').onclick=()=>gehe(nr-1);$('wt').onclick=()=>nr<l.length-1?gehe(nr+1):starte(lf.k);if(!sofort)$('wt').focus({preventScroll:true});hin(k)};
+// ---------- Bedienung ----------
+for(const k in L){const b=document.createElement('button');b.dataset.l=k;b.textContent=L[k].name;b.onclick=()=>starte(k);$('run').append(b)}
+$('run').insertAdjacentHTML('beforeend','<form id="ef"><input id="ei" maxlength="160" aria-label="Eigene Logzeile" placeholder="Eigene Zeile eintippen"><button>Los</button></form>');
+$('ef').onsubmit=e=>{e.preventDefault();const t=$('ei').value.trim();if(!t){$('ei').focus();return}L.eigen=lauf('Deine Zeile',t,[0,.8,0],{waage:'Angenommen, diese Zeile kommt zum ersten Mal: Dann schlägt die Waage aus, weil sie so etwas noch nicht kennt.',dash:'Unter „Details“ liest du: „Diese Art von Meldung ist neu oder extrem selten.“'});starte('eigen')};
+$('home').onclick=zu;
+$('plan').onclick=()=>{planAn=!planAn;$('plan').setAttribute('aria-pressed',planAn);dG.opacity=planAn?1:.5;glas.opacity=planAn?.14:.05;$('card').hidden=true;wahl=null;stopp();alles()};
+$('mov').onclick=()=>{bewegt=!bewegt;$('mov').setAttribute('aria-pressed',bewegt);wach=2};$('mov').setAttribute('aria-pressed',bewegt);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='Escape'){if(innen&&!lf&&!wahl)parent.postMessage('werkbank-zurueck','*');else zu()}if(lf&&e.key==='ArrowRight'&&nr<lf.l.length-1)gehe(nr+1);if(lf&&e.key==='ArrowLeft'&&nr)gehe(nr-1)});
+const ray=new THREE.Raycaster();let dn=null;
+const treffer=e=>{ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);let o=ray.intersectObjects(klick,true)[0]?.object;while(o&&!o.userData.k)o=o.parent;return o?.userData.k};
+R.domElement.addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY]);
+R.domElement.addEventListener('pointerup',e=>{if(dn&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<6){const k=treffer(e);if(k)zeige(k)}dn=null});
+R.domElement.addEventListener('pointermove',e=>{if(!e.buttons)R.domElement.style.cursor=treffer(e)?'pointer':'grab'});
+// Schilder: überlappende werden ausgeblendet, das gewählte hat Vorrang
+const schild=[...Object.keys(S).map(k=>[k,S[k][0],S[k][3]]),...G.map((p,i)=>['g'+i,p[0],2.9])].map(([k,n,y])=>{const b=document.createElement('button'),pl=/^g\d/.test(k);b.textContent=n;if(pl)b.className='p';b.onclick=()=>zeige(k);$('lab').append(b);return{k,b,p:new THREE.Vector3(grp[k].position.x,y,grp[k].position.z),g:pl,w:b.offsetWidth,h:b.offsetHeight}});
+const v3=new THREE.Vector3();
+const beschrifte=()=>{const jetzt=lf?lf.l[nr][0]:wahl,voll=[],sperr=[$('card'),$('weg'),$('run'),$('top').lastElementChild].filter(e=>!e.hidden).map(e=>e.getBoundingClientRect());
+ for(const s of [...schild].sort((a,b)=>(b.k===jetzt)-(a.k===jetzt)||(planAn?b.g-a.g:a.g-b.g))){v3.copy(s.p).project(cam);const x0=(v3.x+1)/2*innerWidth-s.w/2,y0=(1-v3.y)/2*innerHeight-s.h;let x,y,ok=false;
+  for(const[a,b]of[[0,0],[0,-26],[48,-8],[-48,-8],[0,-52],[64,24],[-64,24]]){x=x0+a;y=y0+b;ok=v3.z<1&&x>4&&x+s.w<innerWidth-4&&y>8&&y+s.h<innerHeight&&(!s.g||planAn||s.k===jetzt)&&!sperr.some(r=>x+s.w>r.left&&x<r.right&&y+s.h>r.top&&y<r.bottom)&&!voll.some(q=>x<q[0]+q[2]+3&&x+s.w+3>q[0]&&y<q[1]+q[3]+2&&y+s.h+2>q[1]);if(ok)break}
+  s.b.style.visibility=ok?'visible':'hidden';if(ok){voll.push([x,y,s.w,s.h]);s.b.style.transform=`translate(${x|0}px,${y|0}px)`}s.b.classList.toggle('on',s.k===jetzt)}};
+const groesse=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();wach=2};
+addEventListener('resize',()=>{groesse();if(!lf&&!wahl)alles();else hin(lf?lf.l[nr][0]:wahl)});
+let zeit=0,alt=performance.now();
+// Ohne Bewegung wird nur nach Bedienung gezeichnet
+const bildlauf=n=>{requestAnimationFrame(bildlauf);const d=Math.min(.05,(n-alt)/1000);if(d<.014)return;alt=n;ctl.update();if(!bewegt&&!flug&&wach<=0)return;wach-=d;male(d)};
+const male=d=>{if(bewegt){zeit+=d;for(const f of anim)f(zeit);for(const q of paket)q.v=(q.v+d/q.d)%1}
+ for(const q of paket){q.o.visible=!lf;if(!lf){const p=q.c.getPointAt(q.v);q.o.position.set(p.x,.95,p.z)}}
+ if(held.visible){held.t=Math.min(1,held.t+d*.95);const f=held.t*held.t*(3-2*held.t);let p=held.e,h=1.3;if(held.t<1&&held.c)p=held.c.getPointAt(f);else if(held.t<1&&held.a){p=held.a.clone().lerp(held.e,f);h+=6*Math.sin(f*Math.PI)}held.position.set(p.x,h,p.z)}
+ nadel.rotation.z+=((.5-nadelZiel)*3-nadel.rotation.z)*Math.min(1,d*5);schr.forEach(m=>m.emissive.set(torF?'#4dffb0':'#ff5d7a'));
+ const auf5=lf&&lf.l[nr][0]==='ruhe'&&lf.k==='nochmal';uhr.forEach((m,i)=>m.emissiveIntensity=auf5?(i<6?.08:1):.3);uz.rotation.z=auf5?-1.256:0;
+ if(flug){flug.t=Math.min(1,flug.t+d*.95);const f=flug.t*flug.t*(3-2*flug.t);cam.position.lerpVectors(flug.a,flug.b,f);ctl.target.lerpVectors(flug.c,flug.d,f);if(flug.t===1){flug=null;wach=1}}
+ ctl.update();R.render(sc,cam);beschrifte()};
+// #station, #geplant oder #angriff-4 springen direkt dorthin
+groesse();alles();const[h,n]=location.hash.slice(1).split('-');
+if(h==='geplant')$('plan').click();else if(L[h])starte(h,+n?n-1:0);else if(grp[h])zeige(h);
+for(let i=0;i<60;i++)male(.05);sofort=false;requestAnimationFrame(bildlauf);
+}</script></body></html>
