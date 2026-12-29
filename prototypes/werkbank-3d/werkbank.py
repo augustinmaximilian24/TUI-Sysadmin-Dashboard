@@ -66,10 +66,25 @@ def load_pad():
         return None
 
 
+# Festplatten-Stadt: von stadt.py gebaut (just werkbank-stadt). Enthält alle Dateinamen der Platte, daher nie im Repo.
+STADT = Path("~/.local/share/logsentry/festplatten-stadt.html").expanduser()
+
+
+def load_stadt():
+    """Adresse der Stadt und Größen der Viertel für die Kachel, oder None (dann fehlt die Kachel)."""
+    try:
+        info = json.loads(STADT.with_suffix(".json").read_text(encoding="utf-8"))
+        return {**info, "url": STADT.as_uri()} if STADT.is_file() else None
+    except (OSError, ValueError) as e:
+        print(f"Festplatten-Stadt nicht geladen (just werkbank-stadt baut sie): {e}", file=sys.stderr)
+        return None
+
+
 content = WebKit2.UserContentManager()
 content.add_script(WebKit2.UserScript.new(
     "window.WERKBANK_GRAPHS = " + json.dumps(load_all(), ensure_ascii=False) + ";"
     "window.WERKBANK_DECK = " + json.dumps(load_deck(), ensure_ascii=False) + ";"
+    "window.WERKBANK_STADT = " + json.dumps(load_stadt(), ensure_ascii=False) + ";"
     "window.WERKBANK_PAD = " + json.dumps(load_pad()) + ";",
     WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
 

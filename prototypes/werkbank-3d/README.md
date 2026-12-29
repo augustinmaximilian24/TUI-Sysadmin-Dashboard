@@ -63,6 +63,13 @@ Detailseite in der Werkbank (statt eigener Tabs), Esc führt zurück:
   Ein neues Diagramm ist ein Eintrag im Katalog `CHART` in `index.html`.
 - **Ablauf von logsentry**: das 3D-Modell aus `docs/ablauf-3d.html`, als eigene
   Seite eingebettet (`page` im Katalog). Die Datei läuft auch allein im Browser.
+- **Festplatten-Stadt**: die Linux-Platte als 3D-Stadt, jeder Ordner und jede
+  Datei ab 256 KB ein Gebäude nach Größe, bis zum letzten Unterordner (öffnet
+  sich beim Heranzoomen). `just werkbank-stadt` liest die Platte neu ein
+  (≈ 30 s, ohne Root) und baut aus `stadt.html` die Seite
+  `~/.local/share/logsentry/festplatten-stadt.html`. Sie enthält alle Dateinamen
+  und liegt nie im Repo; ohne sie fehlt die Kachel. Eigene Viertelnamen stehen
+  in `festplatten-stadt-viertel.json` daneben.
 - **Kern und Schale**: Wissensgraph und Home-Graph in einem. Die Brücken bildet
   `find_bridges` in `graphen.py` (gleicher Name, Quelldatei, Tagesprotokoll).
 - **Wissensgraph und Home-Übersicht**: Wie in der GUI zuerst nur die

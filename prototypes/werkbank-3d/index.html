@@ -216,7 +216,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       <div class="tip" id="tip" hidden></div>
       <div class="gpage" id="gpage" hidden>
         <canvas id="gcanvas"></canvas>
-        <iframe class="gframe" id="gframe" title="Ablauf von logsentry in 3D" hidden></iframe>
+        <iframe class="gframe" id="gframe" title="Diagramm" hidden></iframe>
         <div class="overlay-top">
           <button class="btn" id="gback" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
@@ -1157,9 +1157,26 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
         x.restore();
       } };
   }
+  // Festplatten-Stadt (stadt.py): nur da, wenn werkbank.py eine gebaute Seite gefunden hat. Vorschau: ein Haus je Viertel.
+  var STADT = window.WERKBANK_STADT, STADT_COL = ['#c47a5c', '#94809a', '#7690a3', '#d0ab66', '#8a9c74', '#c9968c'];
+  function gb(kb) { return fmtNum(kb / 1048576, 0) + ' GB'; }  // wie in der Stadt: 1 GB = 1024³ Byte
+  function drawStadt(x, X, Y, W, H, f) {
+    var hs = STADT.hoods.slice(0, 12), n = 4, s = Math.min(W / 9, H / 7.4), ox = X + W / 2 + s * 0.5, oy = Y + H * 0.5;
+    var P = function (a, b, h) { return [ox + (a - b) * s, oy + (a + b - n) * s * 0.5 - h]; };
+    var face = function (pts, c, dim) { x.beginPath(); pts.forEach(function (q, i) { if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.closePath(); x.fillStyle = c; x.fill(); if (dim) { x.fillStyle = 'rgba(0,0,0,' + dim + ')'; x.fill(); } };
+    face([P(-0.2, -0.2, 0), P(n + 0.2, -0.2, 0), P(n + 0.2, 3.2, 0), P(-0.2, 3.2, 0)], 'rgba(255,255,255,0.08)');
+    hs.forEach(function (h, i) {
+      var a = i % n + 0.12, b = Math.floor(i / n) + 0.12, a2 = a + 0.76, b2 = b + 0.76, t = s * 1.5 * Math.pow(h[1] / hs[0][1], 0.42), c = STADT_COL[h[2]] || STADT_COL[2];
+      face([P(a, b2, 0), P(a2, b2, 0), P(a2, b2, t), P(a, b2, t)], c, 0.18);
+      face([P(a2, b, 0), P(a2, b2, 0), P(a2, b2, t), P(a2, b, t)], c, 0.38);
+      face([P(a, b, t), P(a2, b, t), P(a2, b2, t), P(a, b2, t)], c);
+    });
+    hs.slice(0, 3).forEach(function (h, i) { txt(x, h[0] + ' · ' + gb(h[1]), X + W / 2, Y + H - f * (3.4 - i * 1.3), f * 0.95, HUD.fg, i ? 400 : 600, 'center'); });
+  }
   var CHART = {
     alles: graphChart('alles'), kg: graphChart('kg'), home: graphChart('home'),
     ablauf: { title: 'Ablauf von logsentry', page: '../../docs/ablauf-3d.html', sub: function () { return '3D-Modell · vom Logeintrag bis zur Aktion'; }, draw: drawAblauf, rows: function () { return []; } },
+    stadt: { title: 'Festplatten-Stadt', page: STADT && STADT.url + '#theme=dark', sub: function () { return '3D-Modell · ' + gb(STADT.used) + ' in ' + STADT.dirs.toLocaleString('de') + ' Ordnern · Stand ' + STADT.date; }, draw: drawStadt, rows: function () { return []; } },
     last: { title: 'CPU und Arbeitsspeicher', on: 'sys', sub: function () { return liveText() + ' · letzte 10 min'; },
       draw: function (x, X, Y, W, H, f) { drawLines(x, X, Y, W, H, f, [['CPU', HUD.accent, 0], ['RAM', HUD.ok, 1]], ' %', 0, 100); },
       rows: function () { var v = lastOf(HIST); return v ? [['CPU jetzt', fmtNum(v[0], 1) + ' %'], ['CPU Spitze', fmtNum(Math.max.apply(null, HIST.map(function (q) { return q[0]; })), 1) + ' %'], ['RAM jetzt', fmtNum(v[1], 1) + ' %']] : []; } },
@@ -1183,6 +1200,8 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
       draw: function (x, X, Y, W, H, f) { drawCols(x, X, Y, W, H, f, routerCols(), [HUD.crit, HUD.accent]); },
       rows: function () { return colRows(routerCols()); }, note: 'Rot Probleme, cyan übrige Ereignisse. Die Box merkt sich nur begrenzt viele Meldungen, ältere Tage können deshalb fehlen.' }
   };
+
+  if (!STADT) delete CHART.stadt;
 
   // Favoriten (höchstens zwei) erscheinen auf dem 34"; bleiben über einen Neustart gespeichert
   var FAV_MAX = 2, FAV = ['kg', 'home'];
@@ -2538,7 +2557,7 @@ aside { flex: 1 1 320px; max-width: 400px; min-width: 0; display: flex; flex-dir
     var isList = kind === 'router' || kind === 'devices';
     if (isList) pg.sel = null;
     gcv.hidden = kind === 'anom' || kind === 'charts' || isList; cpage.hidden = kind !== 'charts'; ginfo.hidden = kind === 'charts';
-    var own = kind === 'chart' && CHART[arg].page; setFrame(own); if (own) gcv.hidden = ginfo.hidden = true;
+    var own = kind === 'chart' && CHART[arg].page; setFrame(own); if (own) gframe.title = CHART[arg].title; if (own) gcv.hidden = ginfo.hidden = true;
     document.getElementById('gbackText').textContent = from === 'charts' ? 'Alle Graphen' : 'Werkbank'; apage.hidden = kind !== 'anom'; lpage.hidden = !isList;
     setNav(kind);
     document.getElementById('gcrumb').textContent = 'Schreibtisch › ' + (kind === 'router' ? 'Wand › Router › Ereignisse' : kind === 'devices' ? 'Router › Geräte im Netzwerk' : kind === 'charts' ? 'Graphen' : kind === 'graph' || kind === 'chart' ? 'Graphen › ' + CHART[arg].title : kind === 'globe' ? '27" oben › Verbindungen' : '27" hochkant › Anomalien');
